@@ -2175,4 +2175,67 @@ B.push(K=>{
   };
 });
 
+/* =====================================================================
+   20) تحدي الصور: picture riddles. Pictures and letter cards joined with «+» make a word or
+   a phrase (🐻 + ي = دبي). Everyone types guesses on the phone; the first right answer scores,
+   more points before the hints (letter count at 20 s, first letter at 35 s). Two teams or solo.
+   Bank: window.PICS_BANK.
+   ===================================================================== */
+B.push(K=>{
+  const {H,esc,fmt,pick,shuffle,setTimer,active,nm,sfx,confetti,tl,norm,nearTruth}=K;
+  const C=common(K);
+  const TEAM=["الأزرق","البني"],TC=["#4cc2ff","#c98b5a"],TE=["🔵","🟤"];
+  const applyCols=cols=>(cols||[]).forEach((c,t)=>{TEAM[t]=c.n;TC[t]=c.c;TE[t]=c.e});
+  const isPic=t=>/\p{Extended_Pictographic}|️|⃣/u.test(t);
+  const H1=20,H2=35;
+  const partsHTML=p=>p.map((t,i)=>`${i?'<b class="pc-plus">+</b>':""}${t==="&"?'<span class="pc-amp">&amp;</span>':isPic(t)?`<span class="pc-pic" style="--i:${i}">${t}</span>`:`<span class="pc-txt" style="--i:${i}">${esc(t)}</span>`}`).join("");
+  return{
+    id:"pics",name:"تحدي الصور",emoji:"🧩",color:"#e8c57a",min:2,max:10,
+    desc:"صور وحروف مع بعض تطلع كلمة! 🐻 + ي = دبي… أسرع واحد يفكها ياخذ النقطة",
+    tags:["٢-١٠ لاعبين","ألغاز","فرق"],
+    rules:["تطلع صور وحروف بينها «+»: ركّبها تطلع كلمة أو جملة","«&» معناها «و»، و«ال» تنحط زي ما هي","اكتب الجواب من جوالك، وتقدر تجرّب أكثر من مرة","أسرع جواب صح ياخذ ٣ نقاط، وبعد التلميح نقطتين، وبعد الحرف الأول نقطة"],
+    winTitle:"بطل تحدي الصور! 🧩",likeTitle:"",
+    timed:["pz"],
+    options:[{key:"mode",label:"طريقة اللعب",choices:[["team","فريقين"],["solo","فردي"]],def:"team"},K.roundsOpt([8,12,16],10,"عدد الألغاز")],
+    teamN(){return K.opt("mode")==="team"&&H.order.length>=2?2:0},
+    start(){const nt=this.teamN(),pl=[...H.order],cols=nt?K.teamColors(2):null;if(cols)applyCols(cols);
+      const n=+K.opt("r")||10;H.g={pl,nt,cols,tm:nt?K.teamsFor(2,pl):{},tp:[0,0],list:shuffle([...(window.PICS_BANK||[])]).slice(0,n),i:-1,log:[]};this.next()},
+    next(){const g=H.g;g.i++;if(g.i>=g.list.length)return this.finish();g.q=g.list[g.i];g.truths=[g.q.a,...(g.q.alt||[])].map(norm);g.win=null;g.tries={};g.wrong={};g.t0=Date.now();
+      H.ph="pz";H.k++;setTimer(50);sfx.tada();H.quip=pick(["فكّوا اللغز! 🧩","وش تطلع هالصور؟ 🤔","ركّبوها… بسرعة!"])},
+    pts(){const el=(Date.now()-H.g.t0)/1000;return el<H1?3:el<H2?2:1},
+    hint(){const g=H.g,el=(Date.now()-g.t0)/1000,a=g.q.a;if(el<H1)return"";
+      const blanks=[...a].map((ch,i)=>ch===" "?"  ":el>=H2&&(i===0||a[i-1]===" ")?ch:"_").join(" ");return blanks},
+    tick(now){const g=H.g;
+      if(H.ph==="pz"){
+        for(const id of g.pl){const a=K.act(id);if(!a||typeof a.ans!=="string"||g.tries[id]===a.n)continue;g.tries[id]=a.n;
+          if(nearTruth(a.ans,g.truths)){const p=this.pts();g.win=id;g.gain=p;if(g.nt){g.tp[g.tm[id]]+=p;g.pl.forEach(x=>{if(g.tm[x]===g.tm[id])C.add(x,p)})}else C.add(id,p);
+            g.log.push({q:g.q,by:id});sfx.truth();confetti(80);H.ph="pres";H.k++;setTimer(6);H.quip=`${nm(id)} فكّها! +${fmt(p)}${g.nt?` للفريق ${TEAM[g.tm[id]]}`:""}`;return}
+          g.wrong[id]=a.n;sfx.lie()}
+        const el=Math.floor((now-g.t0)/1000);if((el===H1||el===H2)&&g.hintAt!==el){g.hintAt=el;sfx.pop();H.k++;H.quip=el===H1?"💡 تلميح: عدد الحروف":"💡 تلميح ثاني: أول حرف"}
+        if(now>H.end||g.forceSkip){g.forceSkip=false;g.log.push({q:g.q,by:null});sfx.lie();H.ph="pres";H.k++;setTimer(6);H.quip="ما أحد فكّها! 😅"}}
+      else if(H.ph==="pres"){if(now>H.end)this.next()}},
+    finish(){const g=H.g;if(g.nt)g.pl.forEach(id=>H.sc[id]=g.tp[g.tm[id]]);K.finishGame()},
+    doneMap(){return null},
+    view(v){const g=H.g;if(!g.q)return;v.cols=g.cols;v.tm=g.tm;v.nt=g.nt;v.parts=g.q.p;v.hint=this.hint();v.wrong=g.wrong;if(H.ph==="pres"){v.win=g.win;v.ans=g.q.a}},
+    pill(){const g=H.g;return`<span class="pill">اللغز ${fmt(g.i+1)} من ${fmt(g.list.length)}</span>`},
+    board(){const g=H.g;if(!g.nt)return"";return`<div class="pc-teams">${[0,1].map(t=>`<div class="pc-team" style="--c:${TC[t]}"><b>${esc(TEAM[t])}</b><span>${fmt(g.tp[t])}</span></div>`).join("")}</div>`},
+    render(){const g=H.g;
+      if(H.ph==="pz")return this.board()+C.head(H.quip)+`<div class="pc-card">${partsHTML(g.q.p)}</div><div id="dyn" class="still">${this.dyn()}</div>`;
+      if(H.ph==="pres")return this.board()+`<div class="reveal" style="padding-top:8px"><div class="pc-card sm">${partsHTML(g.q.p)}</div><p class="pc-how">${esc(g.q.how||"")}</p><div class="answer">${esc(g.q.a)}</div>
+        ${g.win?`<div class="col center">${K.body(g.win,"cheer","sm")}<div class="stamp truth">+${fmt(g.gain)}</div></div>`:`<div class="stamp lie">ما أحد فكّها</div>`}</div>`;
+      return""},
+    dyn(){const g=H.g;if(H.ph!=="pz")return"";const h=this.hint(),n=Object.keys(g.wrong).length;
+      return`${h?`<div class="pc-hint">${esc(h)}</div>`:`<p class="note center">💡 التلميح بعد ${fmt(Math.max(0,H1-Math.floor((Date.now()-g.t0)/1000)))} ثانية</p>`}<p class="note center">النقاط الحين: ${fmt(this.pts())} ${n?` • 🤔 ${fmt(n)} محاولة غلط`:""}</p>`},
+    phone(v,{root,tline}){const me=K.me();C.fresh(v);applyCols(v.cols);if(!v.parts){C.watch(root,v);return}
+      const head=v.nt&&v.tm&&v.tm[me]!==undefined?`<div class="xo-me" style="background:${TC[v.tm[me]]}">أنت في الفريق ${esc(TEAM[v.tm[me]])}</div>`:"";
+      if(v.ph==="pz"){root.insertAdjacentHTML("beforeend",head+`<div class="pc-card ph">${partsHTML(v.parts)}</div>${v.hint?`<div class="pc-hint ph">${esc(v.hint)}</div>`:""}${tline}<div id="pcBox"></div>`);this.form(v);return}
+      if(v.ph==="pres"){root.insertAdjacentHTML("beforeend",head);C.watch(root,v,v.win===me?"🎉":v.win?"👏":"😅",v.win===me?"فكّيتها!":v.win?`${C.pnm(v,v.win)} فكّها`:"ما أحد فكّها",`الجواب: ${esc(v.ans||"")}`);return}
+      C.watch(root,v);},
+    form(v,msg){const box=document.getElementById("pcBox");if(!box)return;
+      C.textForm(box,{ph:"وش الجواب؟",max:40,btn:"🧩 جرّب",onSend:t=>{const n=Date.now();C.L.wait=n;K.sendAct({k:v.k,ans:t,n});box.innerHTML=`<p class="big">🤔…</p>`}});
+      if(msg)box.insertAdjacentHTML("afterbegin",`<p class="err">${msg}</p>`)},
+    phoneLive(v){if(v.ph!=="pz")return;const L=C.L;if(L.wait&&v.wrong&&v.wrong[K.me()]===L.wait){L.wait=0;this.form(v,"❌ لا… جرّب ثاني")}},
+  };
+});
+
 })();
