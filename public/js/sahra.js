@@ -10,6 +10,8 @@ const FACES=["🦊","🐸","🐼","🐵","🦁","🐙","🐷","🐨","🐯","�
 const OPTC=["#ffcc33","#4cc2ff","#2ee6a6","#ff9a3c","#b98cff","#ff7fd0","#a8e05f","#ff8a8a","#7fe0ff","#ffd98a"];
 // players per game: 8 by default, a game can allow more (مافيا: 15); the menu lets up to MAXALL in
 const MAXP=8,MAXALL=15,T_REVEAL=5200;
+// fields of the big screen's view that belong to the core, never to a game
+const CORE_KEYS=["role","code","game","ph","k","tl","order","nm","av","kick","paused","closed","sq","mk","mi"];
 const maxFor=()=>{if(H.ph==="menu")return MAXALL;const G=H.game&&GAMES[H.game];return(G&&G.max)||MAXP};
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const clip=(s,n)=>String(s??"").replace(/\s+/g," ").trim().slice(0,n);
@@ -33,8 +35,9 @@ function filterText(t){if(typeof t!=="string"||t.length<2||/^[\w:.\-]{10,}$/.tes
 const cleanAct=a=>a==null?a:typeof a==="string"?filterText(a):Array.isArray(a)?a.map(cleanAct):typeof a==="object"?Object.fromEntries(Object.entries(a).map(([k,v])=>[k,cleanAct(v)])):a;
 if(CFG.debug)window.__F={hasBad,filterText};
 const okAv=a=>typeof a==="string"&&(/^p:([1-9]|10)$/.test(a)||/^u:[0-9A-Za-z]{10,40}$/.test(a));
-const avSrc=a=>a.startsWith("p:")?"/img/av/"+a.slice(2)+".svg":(CFG.api||"/api")+"/avatars/"+a.slice(2);
-const avImg=(a,fallback)=>okAv(a)?`<img class="avimg" src="${avSrc(a)}" alt="">`:fallback;
+// pictures: built-in ones by path; selfies are opened from the room's encrypted copy (shown as the emoji until then)
+const avImg=(a,fallback)=>{if(!okAv(a))return fallback;if(a.startsWith("p:"))return`<img class="avimg" src="/img/av/${a.slice(2)}.svg" alt="">`;
+  const u=MEDIA.url(a.slice(2));return u?`<img class="avimg" src="${u}" alt="">`:fallback};
 const FUN_NAMES=["بطريق مستعجل","قطوة نعسانة","فلافل خارقة","دبدوب زعلان","سمبوسة طايرة","جمل رايق","بطة مهايطة","زرافة فضولية","نملة مجتهدة","ثعلب ذكي","بطيخة سعيدة","أسد مرتاح","كنغر نطاط","بومة سهرانة","موزة مستعجلة","صقر سريع","تمرة لذيذة","ديناصور لطيف","فراولة معصبة","حلزون رياضي"];
 const fmt=n=>(n||0).toLocaleString("ar-EG");
 function norm(s){
@@ -53,6 +56,14 @@ function nearTruth(t,truths){const n=norm(t);if(!n)return false;
     return L>=5&&lev(n,x)<=(L>=8?Math.floor(L*.2):1)})}
 const blankify=(q,fill)=>esc(q).replace("_____",fill?`<span class="blank filled">${esc(fill)}</span>`:`<span class="blank">&nbsp;</span>`);
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+/* errors are reported to the server log (Laravel Cloud → Logs) with the game and phase only: no names, no answers */
+let _errN=0;
+function reportError(m,extra){if(_errN++>=5||CFG.debug&&!CFG.reportErrors)return;try{const h=typeof H!=="undefined"?H:{},v=typeof ME!=="undefined"&&ME?ME.lastV:null;
+  const body=JSON.stringify({m:String(m||"").slice(0,300),at:String((extra&&extra.at)||"").slice(0,200),stack:String((extra&&extra.stack)||"").slice(0,1500),
+    game:String((role==="host"?h.game:v&&v.game)||"").replace(/[^a-z]/g,"").slice(0,20),ph:String((role==="host"?h.ph:v&&v.ph)||"").replace(/[^a-z0-9]/g,"").slice(0,20),role:role||"none",v:String(CFG.build||"")});
+  fetch((CFG.api||"/api")+"/errors",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body,keepalive:true}).catch(()=>{})}catch(e){}}
+addEventListener("error",e=>{if(e&&e.message)reportError(e.message,{at:(e.filename||"").split("/").pop()+":"+e.lineno+":"+e.colno,stack:e.error&&e.error.stack})});
+addEventListener("unhandledrejection",e=>{const r=e&&e.reason;if(r&&r.status)return;reportError("promise: "+(r&&r.message||r),{stack:r&&r.stack})});
 const root=document.getElementById("root");
 const $=id=>document.getElementById(id);
 
@@ -73,8 +84,14 @@ const QUIP={
   dtruth:["الرسام يستاهل ميدالية… أو نظارة","شفتوا؟ كانت واضحة… لا ما كانت واضحة"],
 };
 
-let ST={nick:"",code:"",voice:false,vo:true,mus:true,hcode:"",av:"",selfie:""};
+let ST={nick:"",code:"",voice:false,vo:true,mus:true,hcode:"",av:""};
 try{Object.assign(ST,JSON.parse(localStorage.getItem("fabraka")||"{}"))}catch(e){}
+// a selfie is never kept on the device after the evening: it lives in this tab only (sessionStorage), and is
+// wiped when the player leaves or the room ends. Older versions kept it in localStorage: remove that copy.
+if(ST.selfie!==undefined){delete ST.selfie;try{localStorage.setItem("fabraka",JSON.stringify(ST))}catch(e){}}
+const selfie=()=>{try{return sessionStorage.getItem("sahra_selfie")||""}catch(e){return""}};
+const setSelfie=d=>{try{d?sessionStorage.setItem("sahra_selfie",d):sessionStorage.removeItem("sahra_selfie")}catch(e){}};
+if(ST.av==="s"&&!selfie())ST.av="";
 const saveST=()=>{try{localStorage.setItem("fabraka",JSON.stringify(ST))}catch(e){}};
 const randCode=()=>Array.from({length:4},()=>"ABCDEFGHJKLMNPQRSTUVWXYZ"[Math.floor(Math.random()*24)]).join("");
 
@@ -328,128 +345,272 @@ function cleanStrokes(d){
   return out;
 }
 
+/* ================= end-to-end security =================
+   Every phone and the big screen make their own key pair (P-256) in the browser. The server puts each public
+   key in the room's member list, which it signs, so nobody can fake one. Then:
+   - the big screen signs everything it sends (ECDSA): phones drop any message the room's screen didn't sign;
+   - each phone shares a secret key with the big screen (ECDH). What only one phone may see (its role, its secret
+     word, the room's picture key) is encrypted for that phone, and everything a phone sends (answers, votes,
+     night picks) is encrypted for the big screen, so other phones can't read it;
+   - selfies are encrypted with the room's picture key (AES-GCM) before they leave the phone: the server only
+     ever stores ciphertext, and deletes it when the room ends. */
+const SEC=(()=>{
+  const S=window.crypto&&crypto.subtle,te=new TextEncoder(),td=new TextDecoder();
+  const b64=u=>{u=u instanceof Uint8Array?u:new Uint8Array(u);let s="";for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
+  const ub=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+  const EC={name:"ECDH",namedCurve:"P-256"},DS={name:"ECDSA",namedCurve:"P-256"},SG={name:"ECDSA",hash:"SHA-256"};
+  // a key pair kept in the given storage, so a refresh keeps the same keys
+  async function pair(kind,store,key){
+    const alg=kind==="ecdh"?EC:DS;let saved=null;try{saved=JSON.parse(store.getItem(key)||"null")}catch(e){}
+    if(saved&&saved.priv&&saved.pub){try{return{priv:await S.importKey("jwk",saved.priv,alg,true,kind==="ecdh"?["deriveBits"]:["sign"]),pub:saved.pub}}catch(e){}}
+    const kp=await S.generateKey(alg,true,kind==="ecdh"?["deriveBits"]:["sign","verify"]);
+    const pub=b64(await S.exportKey("raw",kp.publicKey));
+    try{store.setItem(key,JSON.stringify({priv:await S.exportKey("jwk",kp.privateKey),pub}))}catch(e){}
+    return{priv:kp.privateKey,pub}}
+  const shared=new Map(),vkeys=new Map();
+  // the key this browser shares with another (from its public key): one for encrypting, both ways
+  function sharedWith(myPriv,peerPub){if(!shared.has(peerPub))shared.set(peerPub,(async()=>{
+    const pk=await S.importKey("raw",ub(peerPub),EC,false,[]);
+    const bits=new Uint8Array(await S.deriveBits({name:"ECDH",public:pk},myPriv,256));
+    const raw=new Uint8Array(await S.digest("SHA-256",new Uint8Array([...te.encode("sahra-room-v1"),...bits])));
+    return S.importKey("raw",raw,"AES-GCM",false,["encrypt","decrypt"])})().catch(e=>{shared.delete(peerPub);throw e}));
+    return shared.get(peerPub)}
+  async function sealBytes(key,bytes){const iv=crypto.getRandomValues(new Uint8Array(12));
+    const ct=new Uint8Array(await S.encrypt({name:"AES-GCM",iv},key,bytes));const out=new Uint8Array(12+ct.length);out.set(iv);out.set(ct,12);return out}
+  async function openBytes(key,u8){return new Uint8Array(await S.decrypt({name:"AES-GCM",iv:u8.subarray(0,12)},key,u8.subarray(12)))}
+  return{
+    ok:!!S,b64,ub,pair,sharedWith,sealBytes,openBytes,
+    seal:async(key,obj)=>b64(await sealBytes(key,te.encode(JSON.stringify(obj)))),
+    open:async(key,str)=>JSON.parse(td.decode(await openBytes(key,ub(str)))),
+    sign:async(priv,str)=>b64(await S.sign(SG,priv,te.encode(str))),
+    verify:async(pub,sig,str)=>{try{if(!vkeys.has(pub))vkeys.set(pub,S.importKey("raw",ub(pub),DS,false,["verify"]));
+      return await S.verify(SG,await vkeys.get(pub),ub(sig),te.encode(str))}catch(e){return false}},
+    // the room's picture key: made by the big screen, given to each phone encrypted
+    newMedia:()=>b64(crypto.getRandomValues(new Uint8Array(32))),
+    mediaKey:b=>S.importKey("raw",ub(b),"AES-GCM",false,["encrypt","decrypt"]),
+    secret:()=>b64(crypto.getRandomValues(new Uint8Array(24))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""),
+  }})();
+// monotonic message numbers (also across a refresh), so an old message replayed later is ignored
+let SEQ=0;const nextSeq=()=>(SEQ=Math.max(SEQ+1,Date.now()*10));
+
 /* ================= connection (Laravel Reverb: one presence channel per room) =================
-   The big screen is the referee. It sends the full game view as "client-host";
-   each phone sends its own small state as "client-p". Drawings go over HTTP. */
-let room=null,role=null,myPeer=null,pusher=null;
+   The big screen is the referee. It sends the game view as "client-host" (signed; private parts encrypted
+   per phone); each phone sends its own small state as "client-p" (encrypted for the big screen).
+   Drawings and pictures go over HTTP. */
+let room=null,role=null,myPeer=null,pusher=null,KEYS=null;
 const listeners=[];let onLost=()=>{},onFound=()=>{};
 const notify=()=>listeners.forEach(f=>{try{f()}catch(e){}});
 async function api(method,path,body){
   const r=await fetch((CFG.api||"/api")+path,{method,headers:{"Accept":"application/json",...(body?{"Content-Type":"application/json"}:{})},body:body?JSON.stringify(body):undefined});
-  if(!r.ok){const e=new Error("http_"+r.status);e.status=r.status;throw e}
+  if(!r.ok){const e=new Error("http_"+r.status);e.status=r.status;try{e.body=await r.json()}catch(_){}throw e}
   return r.json();
 }
-function tabUid(){
-  let u="";try{u=sessionStorage.getItem("sahra_uid")||""}catch(e){}
-  if(!/^[a-z0-9]{6,24}$/.test(u)){u=Math.random().toString(36).slice(2,12).padEnd(8,"0");try{sessionStorage.setItem("sahra_uid",u)}catch(e){}}
-  return u;
-}
-function openChannel(hostToken){return new Promise((res,rej)=>{
+// the big screen's session (room code, host token, its secret, the room's picture key) survives closing the tab
+// for as long as the server keeps the room (15 minutes without the screen)
+const HOST_TTL=15*60e3;
+const savedHost=()=>{try{const h=JSON.parse(localStorage.getItem("sahra_host")||"null");return h&&h.code&&h.t&&Date.now()-(h.at||0)<HOST_TTL?h:null}catch(e){return null}};
+const touchHost=()=>{try{const h=JSON.parse(localStorage.getItem("sahra_host")||"null");if(h){h.at=Date.now();localStorage.setItem("sahra_host",JSON.stringify(h))}}catch(e){}};
+const dropHost=()=>{try{["sahra_host","sahra_snap","sahra_hkeys_e","sahra_hkeys_s"].forEach(k=>localStorage.removeItem(k));sessionStorage.removeItem("sahra_host");sessionStorage.removeItem("sahra_snap")}catch(e){}};
+// a phone's secret for this tab: the server turns it into the phone's id, so nobody can take someone else's place
+function tabSecret(){let u="";try{u=sessionStorage.getItem("sahra_sk")||""}catch(e){}
+  if(!/^[A-Za-z0-9_-]{20,64}$/.test(u)){u=SEC.secret();try{sessionStorage.setItem("sahra_sk",u)}catch(e){}}return u}
+async function loadKeys(asHost){
+  if(asHost)KEYS={ek:await SEC.pair("ecdh",localStorage,"sahra_hkeys_e"),vk:await SEC.pair("ecdsa",localStorage,"sahra_hkeys_s")};
+  else KEYS={ek:await SEC.pair("ecdh",sessionStorage,"sahra_pkeys")}}
+function openChannel(hostToken,sk){return new Promise((res,rej)=>{
   const R=CFG.reverb||{};
   pusher=new Pusher(R.key,{
     wsHost:R.host,wsPort:R.port,wssPort:R.port,forceTLS:!!R.tls,enabledTransports:["ws","wss"],cluster:"mt1",disableStats:true,
     channelAuthorization:{customHandler:({socketId,channelName},cb)=>{
-      api("POST","/rooms/auth",{socket_id:socketId,channel_name:channelName,uid:tabUid(),name:ST.nick||"",host_token:hostToken||null})
-        .then(d=>cb(null,d)).catch(e=>cb(e,null));
+      api("POST","/rooms/auth",{socket_id:socketId,channel_name:channelName,sk,name:ST.nick||"",host_token:hostToken||null,ek:KEYS.ek.pub,vk:KEYS.vk?KEYS.vk.pub:null})
+        .then(d=>cb(null,d)).catch(e=>{lastAuthErr=e;cb(e,null)});
     }},
   });
+  let lastAuthErr=null;
   const ch=pusher.subscribe("presence-room."+ST.code);
   const t=setTimeout(()=>{rej("timeout")},15000);
   ch.bind("pusher:subscription_succeeded",members=>{clearTimeout(t);res({ch,members})});
-  ch.bind("pusher:subscription_error",st=>{clearTimeout(t);rej(st&&st.status===404?"nohost":"auth")});
+  ch.bind("pusher:subscription_error",st=>{clearTimeout(t);const c=(lastAuthErr&&lastAuthErr.status)||(st&&st.status);
+    rej(c===404?"nohost":c===409?"full":c===403?"kicked":c===422?"badname":"auth")});
 })}
 // Small state objects, sent at most every 120 ms and re-sent every few seconds so late joiners catch up.
+// build() may be async (signing and encrypting); a send asked for while one is being built follows right after it.
 function makeSender(ch,event,build){
-  let timer=null,last=0;
-  const flush=()=>{timer=null;last=Date.now();const d=build();const s=JSON.stringify(d);
-    const bytes=new Blob([s]).size;if(bytes>9000)console.warn("sahra: message is large",bytes);try{ch.trigger(event,d)}catch(e){}};
+  let timer=null,last=0,busy=false,again=false;
+  const flush=async()=>{timer=null;if(busy){again=true;return}busy=true;last=Date.now();
+    try{const d=await build();if(d){const bytes=new Blob([JSON.stringify(d)]).size;if(bytes>9500)console.warn("sahra: message is large",bytes);try{ch.trigger(event,d)}catch(e){}}}
+    catch(e){console.error("sahra send",e)}
+    busy=false;if(again){again=false;send()}};
   const send=()=>{if(timer)return;const wait=Math.max(0,120-(Date.now()-last));timer=setTimeout(flush,wait)};
   setInterval(send,3000);
   return send;
 }
-const savedHost=()=>{try{return JSON.parse(sessionStorage.getItem("sahra_host")||"null")}catch(e){return null}};
 async function hostRoom(resume){
   let opened=null,saved=resume?savedHost():null;
-  if(saved&&saved.code&&saved.t){ST.code=saved.code;
-    try{opened=await openChannel(saved.t)}catch(e){try{pusher&&pusher.disconnect()}catch(_){}opened=null}}
+  await loadKeys(true);
+  if(saved){ST.code=saved.code;
+    try{opened=await openChannel(saved.t,saved.sk)}catch(e){try{pusher&&pusher.disconnect()}catch(_){}opened=null}}
   if(!opened){
     const {code,host_token}=await api("POST","/rooms",CFG.hostCode?{host_code:ST.hcode||""}:undefined).catch(e=>{throw e.status===403?"hostcode":e});
-    ST.code=code;try{sessionStorage.setItem("sahra_host",JSON.stringify({code,t:host_token}));sessionStorage.removeItem("sahra_snap")}catch(e){}
-    opened=await openChannel(host_token);
+    ST.code=code;saved={code,t:host_token,sk:SEC.secret(),mk:SEC.newMedia(),mi:SEC.secret().slice(0,8),at:Date.now()};
+    try{localStorage.setItem("sahra_host",JSON.stringify(saved));localStorage.removeItem("sahra_snap")}catch(e){}
+    opened=await openChannel(host_token,saved.sk);
   }
+  MEDIA.set(saved.mk,saved.mi);HOSTSES=saved;
   const {ch,members}=opened;
-  const self={peer:members.me.id,sameTab:true,presence:{}},players=new Map();
+  const self={peer:members.me.id,sameTab:true,presence:{}},players=new Map(),keyOf=new Map(),lastQ=new Map(),sealed=new Map();
   const isPlayer=m=>m&&m.info&&m.info.role==="player";
-  members.each(m=>{if(isPlayer(m))players.set(m.id,{peer:m.id,sameTab:false,presence:{}})});
-  const send=makeSender(ch,"client-host",()=>({p:self.presence}));
-  ch.bind("pusher:member_added",m=>{if(isPlayer(m)&&!players.has(m.id))players.set(m.id,{peer:m.id,sameTab:false,presence:{}});send();notify()});
-  ch.bind("pusher:member_removed",m=>{players.delete(m.id);notify()});
-  // only trust a phone's own events: the sender id (when the server provides it) must match "from"
-  ch.bind("client-p",(d,meta)=>{if(!d||typeof d.from!=="string"||!d.from.startsWith("p-")||!d.p||typeof d.p!=="object")return;
+  const meet=m=>{if(isPlayer(m)){if(!players.has(m.id))players.set(m.id,{peer:m.id,sameTab:false,presence:{}});if(typeof m.info.ek==="string")keyOf.set(m.id,m.info.ek)}};
+  members.each(meet);
+  const send=makeSender(ch,"client-host",async()=>{
+    const v=self.presence,priv=v.$||{},pub={...v,sq:nextSeq()};delete pub.$;
+    const x={};
+    for(const [id,obj] of Object.entries(priv)){const ek=keyOf.get(id);if(!ek||!obj)continue;
+      const js=JSON.stringify(obj),c=sealed.get(id);if(c&&c.js===js&&c.ek===ek){x[id]=c.ct;continue}
+      try{const ct=await SEC.seal(await SEC.sharedWith(KEYS.ek.priv,ek),obj);sealed.set(id,{js,ek,ct});x[id]=ct}catch(e){}}
+    return{p:pub,x,s:await SEC.sign(KEYS.vk.priv,JSON.stringify(pub)+"|"+JSON.stringify(x))}});
+  ch.bind("pusher:member_added",m=>{meet(m);send();notify()});
+  ch.bind("pusher:member_removed",m=>{players.delete(m.id);keyOf.delete(m.id);sealed.delete(m.id);notify()});
+  // only a phone's own messages count: encrypted with the key that phone shares with this screen
+  ch.bind("client-p",(d,meta)=>{if(!d||typeof d.from!=="string"||!d.from.startsWith("p-")||typeof d.c!=="string"||d.c.length>16000)return;
     if(meta&&meta.user_id&&meta.user_id!==d.from)return;
-    const e=players.get(d.from);if(!e)return;Object.assign(e.presence,d.p);notify()});
+    const e=players.get(d.from),ek=keyOf.get(d.from);if(!e||!ek)return;
+    SEC.sharedWith(KEYS.ek.priv,ek).then(k=>SEC.open(k,d.c)).then(o=>{
+      if(!o||typeof o.q!=="number"||!o.p||typeof o.p!=="object"||o.q<=(lastQ.get(d.from)||0))return;
+      lastQ.set(d.from,o.q);Object.assign(e.presence,o.p);notify()}).catch(()=>{})});
   return{
     peers:()=>[self,...players.values()],
     // the host sends its whole view each time: replace it so old fields never pile up
     presence:async patch=>{if(patch&&patch.k!==undefined)self.presence={...patch};else Object.assign(self.presence,patch);send()},
     onPeers:fn=>listeners.push(fn),
+    flush:()=>send(),
   };
 }
 async function playerRoom(){
   await api("GET","/rooms/"+ST.code).catch(e=>{throw e.status===404?"nohost":"net"});
-  const {ch,members}=await openChannel(null);
+  await loadKeys(false);
+  const sk=tabSecret();
+  const {ch,members}=await openChannel(null,sk);
   const self={peer:members.me.id,sameTab:true,presence:{}};
-  const host={peer:null,sameTab:false,presence:null};
-  members.each(m=>{if(m.info&&m.info.role==="host")host.peer=m.id});
-  let lostTimer=null;
-  const send=makeSender(ch,"client-p",()=>({from:self.peer,p:self.presence}));
+  const host={peer:null,sameTab:false,presence:null},hosts=new Map();
+  const meetHost=m=>{if(m.info&&m.info.role==="host"&&typeof m.info.ek==="string"&&typeof m.info.vk==="string"){hosts.set(m.id,{ek:m.info.ek,vk:m.info.vk});host.peer=m.id;return true}return false};
+  members.each(meetHost);
+  let lostTimer=null,lastSq=0,lastVk="",chain=Promise.resolve();
+  const send=makeSender(ch,"client-p",async()=>{const h=hosts.get(host.peer);if(!h)return null;
+    return{from:self.peer,c:await SEC.seal(await SEC.sharedWith(KEYS.ek.priv,h.ek),{q:nextSeq(),p:self.presence})}});
+  // a message from the big screen counts only with the room screen's signature; my private part is opened with my key
   ch.bind("client-host",(d,meta)=>{if(meta&&meta.user_id&&!String(meta.user_id).startsWith("h-"))return;
-    if(d&&d.p&&typeof d.p==="object"){host.presence=d.p;notify()}});
-  ch.bind("pusher:member_added",m=>{if(m.info&&m.info.role==="host"){host.peer=m.id;clearTimeout(lostTimer);lostTimer=null;send();onFound()}});
-  ch.bind("pusher:member_removed",m=>{if(m.id===host.peer&&!lostTimer)lostTimer=setTimeout(()=>onLost(),8000)});
+    if(!d||!d.p||typeof d.p!=="object"||typeof d.s!=="string")return;
+    chain=chain.then(async()=>{const body=JSON.stringify(d.p)+"|"+JSON.stringify(d.x||{});
+      const ids=[host.peer,...hosts.keys()].filter((x,i,a)=>x&&a.indexOf(x)===i);let h=null;
+      for(const id of ids){const c=hosts.get(id);if(c&&await SEC.verify(c.vk,d.s,body)){h=c;break}}
+      if(!h)return;
+      if(h.vk!==lastVk){lastVk=h.vk;lastSq=0}
+      if(typeof d.p.sq!=="number"||d.p.sq<=lastSq)return;lastSq=d.p.sq;
+      let v=d.p;const mine=d.x&&d.x[self.peer];
+      if(typeof mine==="string"){try{v={...v,...await SEC.open(await SEC.sharedWith(KEYS.ek.priv,h.ek),mine)}}catch(e){}}
+      if(v.mk&&v.mi)MEDIA.set(v.mk,v.mi);delete v.mk;
+      host.presence=v;notify()}).catch(()=>{})});
+  ch.bind("pusher:member_added",m=>{if(meetHost(m)){clearTimeout(lostTimer);lostTimer=null;send();onFound()}});
+  ch.bind("pusher:member_removed",m=>{if(hosts.has(m.id)&&m.id!==host.peer)hosts.delete(m.id);if(m.id===host.peer&&!lostTimer)lostTimer=setTimeout(()=>onLost(),8000)});
   pusher.connection.bind("state_change",s=>{if(s.current==="connected")send()});
   return{
     peers:()=>host.presence?[{...host,peer:host.peer||"host"},self]:[self],
     presence:async patch=>{Object.assign(self.presence,patch);send()},
     onPeers:fn=>listeners.push(fn),
+    sk,
   };
 }
 async function connect(asHost,resume){
   if(typeof Pusher==="undefined")return"تعذّر تحميل مكتبة الاتصال. تأكد من الإنترنت وحدّث الصفحة.";
   if(!CFG.ready)return"السيرفر ما هو جاهز للعب الجماعي بعد (WebSockets مو مفعّلة).";
-  try{room=asHost?await hostRoom(resume):await playerRoom();return""}
+  if(!SEC.ok)return"افتح الموقع من رابطه الآمن (https) عشان نقدر نحمي السهرة.";
+  try{room=asHost?await hostRoom(resume):await playerRoom();watchNet();return""}
   catch(e){
     try{pusher&&pusher.disconnect()}catch(_){}
     if(e==="nohost")return"ما لقينا غرفة بهذا الرمز. تأكد من الرمز وأن الشاشة الكبيرة مفتوحة.";
+    if(e==="full")return"الغرفة ممتلئة 🙈 اطلب من أحد يطلع أو افتحوا غرفة ثانية.";
+    if(e==="kicked")return"المضيف أخرجك من هذي الغرفة، فما تقدر تدخلها مرة ثانية.";
+    if(e==="badname")return"هذا الاسم غير مناسب 🙏 اختر اسم ثاني أو اضغط 🎲";
     if(e==="hostcode")return"رمز الشراء غير صحيح. تلقاه في صفحة التحميل بعد الشراء.";
     if(e==="timeout")return"الاتصال تأخر كثير. تأكد من الإنترنت وجرّب مرة ثانية.";
+    if(e&&e.status===503)return"الموقع تحت الصيانة الحين، جرّب بعد شوي 🙏";
     return"تعذّر الاتصال. جرّب مرة ثانية.";
   }
 }
+/* ===== the room's pictures (selfies), end-to-end encrypted =====
+   MEDIA holds the room's picture key while the room is open; pictures are fetched as ciphertext, opened here
+   and shown from memory (blob: links). Ending or leaving the room forgets the key and the pictures. */
+const MEDIA=(()=>{let raw="",id="",key=null;const pics=new Map();
+  return{
+    set(r,i){if(r===raw)return;raw=r;id=i;key=SEC.mediaKey(r).catch(()=>null)},
+    id:()=>id,raw:()=>raw,has:()=>!!raw,key:()=>key,
+    // an <img> for an uploaded selfie, or null while it is still being opened
+    url(pid){const c=pics.get(pid);if(c)return c.url||null;if(!key)return null;pics.set(pid,{});
+      (async()=>{const r=await fetch((CFG.api||"/api")+"/avatars/"+encodeURIComponent(pid),{cache:"no-store"});if(!r.ok)throw 0;
+        const bytes=await SEC.openBytes(await key,new Uint8Array(await r.arrayBuffer()));
+        pics.set(pid,{url:URL.createObjectURL(new Blob([bytes],{type:"image/jpeg"}))});H.lastKey="";if(ME)ME.lastKey=""})()
+        .catch(()=>{pics.set(pid,{url:""});setTimeout(()=>pics.delete(pid),15000)});return null},
+    async seal(dataUrl){const bin=SEC.ub(dataUrl.split(",")[1]||"");return SEC.b64(await SEC.sealBytes(await key,bin))},
+    forget(){pics.forEach(c=>{if(c.url)try{URL.revokeObjectURL(c.url)}catch(e){}});pics.clear();raw="";id="";key=null},
+  }})();
+let HOSTSES=null;
 const peers=()=>room?[...room.peers()].filter(p=>p.presence&&p.presence.code===ST.code):[];
 const P=p=>p.presence||{};
 
+/* ================= small shared UI: how-to-play sheet, connection banner, invite ================= */
+// "؟" opens the rules of the game being played, on the big screen and on every phone
+function rulesSheet(gid){const G=GAMES[gid];if(!G)return;closeSheet();const d=document.createElement("div");d.id="sheet";d.className="sheet";d.setAttribute("role","dialog");d.setAttribute("aria-modal","true");
+  d.innerHTML=`<div class="sheet-card"><div class="sheet-top"><span class="sheet-emoji">${G.emoji}</span><h3>${esc(G.name)}</h3></div><p class="note">${esc(G.desc||"")}</p>
+    <ol class="rules">${(G.rules||[]).map(r=>`<li>${esc(r)}</li>`).join("")}</ol>
+    <p class="note center sheet-tip">${role==="host"?"📱 كل واحد يلعب من جواله، والشاشة الكبيرة تعرض اللعبة.":"📱 اللي تحتاجه يطلع لك هنا في جوالك أول بأول، وناظر الشاشة الكبيرة."}</p>
+    <button class="btn coral wide" id="sheetOk">فهمت 👍</button></div>`;
+  document.body.appendChild(d);d.onclick=e=>{if(e.target===d)closeSheet()};$("sheetOk").onclick=closeSheet;$("sheetOk").focus()}
+function closeSheet(){const d=$("sheet");if(d)d.remove()}
+addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-rules]");if(b){e.preventDefault();rulesSheet(b.dataset.rules)}});
+// a thin banner while the connection is down, so nobody wonders why nothing happens
+function netBanner(state){let b=$("netbar");const bad=state&&state!=="connected";
+  if(!bad){if(b)b.remove();return}
+  if(!b){b=document.createElement("div");b.id="netbar";b.setAttribute("role","status");document.body.appendChild(b)}
+  b.textContent=state==="connecting"||state==="initialized"?"🔄 نرجع نتصل… لحظة":"📶 الاتصال مقطوع. تأكد من الإنترنت، وبنرجع تلقائياً"}
+function watchNet(){if(!pusher||!pusher.connection)return;pusher.connection.bind("state_change",st=>{clearTimeout(watchNet.t);
+  if(st.current==="connected")netBanner("connected");else watchNet.t=setTimeout(()=>netBanner(st.current),1500)})}
+// invite: copy the link, send it on WhatsApp, or the phone's own share sheet
+function inviteHTML(compact){return`<div class="invite ${compact?"compact":""}"><button class="btn ghost" data-inv="copy">📋 انسخ الرابط</button><a class="btn ghost wa" data-inv="wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent("تعال العب معنا في سهرة 🎉 "+joinLink())}">💬 واتساب</a>${navigator.share?`<button class="btn ghost" data-inv="share">📤 شارك</button>`:""}</div>`}
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-inv]");if(!b)return;const k=b.dataset.inv;
+  if(k==="copy"){e.preventDefault();const done=()=>{const t=b.textContent;b.textContent="✅ انسخ";setTimeout(()=>{if(b.isConnected)b.textContent=t},1800)};
+    (navigator.clipboard?navigator.clipboard.writeText(joinLink()):Promise.reject()).then(done).catch(()=>{try{const i=document.createElement("input");i.value=joinLink();document.body.appendChild(i);i.select();document.execCommand("copy");i.remove();done()}catch(_){}})}
+  if(k==="share"){e.preventDefault();navigator.share({title:"سهرة",text:"تعال العب معنا في سهرة 🎉",url:joinLink()}).catch(()=>{})}});
+
 /* ================= landing ================= */
 function landing(msg,hostMsg){
-  root.className="wrap narrow";
+  root.className="wrap narrow home";
   const qp=new URLSearchParams(location.search).get("code");
   if(qp&&/^[A-Za-z]{4}$/.test(qp))ST.code=qp.toUpperCase();
-  const viaQr=!!qp;
+  const viaQr=!!qp&&ST.code===qp.toUpperCase();
+  // a computer or TV opens the big screen first; a phone joins first
+  const bigScreen=!viaQr&&matchMedia("(min-width: 900px) and (hover: hover)").matches;
+  const flag=new URLSearchParams(location.search);
+  const notice=flag.has("ended")?"👋 انتهت السهرة، وانحذفت الغرفة وكل الصور منها.":flag.has("left")?"🚪 طلعت من الغرفة، وانحذفت صورتك.":flag.has("gone")?"⌛ الغرفة انتهت لأن الشاشة الكبيرة كانت مقفلة فترة طويلة. افتحوا سهرة جديدة.":"";
+  if(notice){try{history.replaceState(null,"",location.pathname)}catch(_){}}
   root.innerHTML=`
   <div class="col center" style="padding-top:14px"><div class="logo"><span class="nose">🎉</span><b>سهرة</b><small>ألعاب جماعية بالعربي</small></div></div>
-  <p class="note center" style="font-size:18px;margin-inline:auto;max-width:40ch">شاشة كبيرة للعرض، وكل واحد يلعب من جواله. للصغار والكبار.</p>
-  <div class="card">
-    <h2 style="font-size:30px">🎮 ادخل كلاعب</h2>
+  ${notice?`<p class="notice" role="status">${esc(notice)}</p>`:""}
+  ${viaQr?"":`<ol class="steps" aria-label="كيف تشتغل سهرة"><li><span>📺</span>افتح «سهرة» على التلفزيون أو الكمبيوتر</li><li><span>📱</span>كل واحد يصوّر الكود بجواله</li><li><span>🎉</span>اختاروا لعبة والعبوا!</li></ol>`}
+  <div class="card ${bigScreen?"second":""}" id="joinCard">
+    <h2 style="font-size:30px">🎮 ${viaQr?`تدخل الغرفة <span class="roomchip">${esc(ST.code)}</span>`:"ادخل كلاعب"}</h2>
     <label class="f">اسمك<span class="namerow"><input type="text" id="nickIn" maxlength="14" value="${esc(ST.nick)}" autocomplete="off" placeholder="اكتب اسمك أو اضغط 🎲"><button class="tool" id="diceName" type="button" aria-label="اسم عشوائي">🎲</button></span></label>
     <div class="f"><span>صورتك</span><div class="avpick" id="avPick">
-      <button class="avopt cam ${ST.av==="s"&&ST.selfie?"on":""}" data-av="s" type="button" aria-label="صورة سيلفي">${ST.selfie?`<img class="avimg" src="${ST.selfie}" alt="">`:"📷"}</button>
+      <button class="avopt cam ${ST.av==="s"&&selfie()?"on":""}" data-av="s" type="button" aria-label="صورة سيلفي">${selfie()?`<img class="avimg" src="${selfie()}" alt="">`:"📷"}</button>
       ${Array.from({length:AV_COUNT},(_,i)=>`<button class="avopt ${ST.av==="p:"+(i+1)?"on":""}" data-av="p:${i+1}" type="button"><img class="avimg" src="/img/av/${i+1}.svg" alt=""></button>`).join("")}
-    </div><input type="file" id="selfieIn" accept="image/*" capture="user" hidden></div>
-    <label class="f">رمز الغرفة<input type="text" id="codeIn" maxlength="4" value="${esc(ST.code||"")}" autocomplete="off" placeholder="ABCD"></label>
-    <button class="btn coral wide" id="joinBtn">ادخل</button>
-    <p class="err" id="msg">${msg?esc(msg):""}</p>
+    </div><input type="file" id="selfieIn" accept="image/*" capture="user" hidden><small class="privnote" id="privNote" ${ST.av==="s"?"":"hidden"}>🔒 صورتك تتشفّر في جوالك، وما يشوفها إلا اللي معك في الغرفة، وتنحذف أول ما تنتهي السهرة.</small></div>
+    <label class="f" id="codeRow" ${viaQr?"hidden":""}>رمز الغرفة <small class="note">(تلقاه على الشاشة الكبيرة)</small><input type="text" id="codeIn" maxlength="4" value="${esc(ST.code||"")}" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="latin" placeholder="ABCD"></label>
+    <button class="btn coral wide" id="joinBtn">${viaQr?"يلا ادخل 🎉":"ادخل"}</button>
+    ${viaQr?`<button class="linkbtn" id="otherCode" type="button">رمز غرفة ثاني؟</button>`:""}
+    <p class="err" id="msg" role="alert">${msg?esc(msg):""}</p>
   </div>
-  <div class="card" ${viaQr?'style="display:none"':""} id="hostCard">
+  <div class="card ${bigScreen?"first":""}" ${viaQr?'style="display:none"':""} id="hostCard">
     <h2 style="font-size:30px">📺 الشاشة الكبيرة</h2>
     <p class="note">افتحها على الكمبيوتر أو التلفزيون، وخلّوا الكل يشوفها.</p>
     ${CFG.hostCode?`<label class="f">رمز الشراء<input type="text" id="hcodeIn" maxlength="40" value="${esc(ST.hcode||"")}" autocomplete="off" placeholder="SAHRA-XXXX" style="direction:ltr;text-align:left"></label><p class="note" style="font-size:14px">اللاعبين ما يحتاجون رمز، بس الشاشة الكبيرة.</p>`:""}
@@ -460,7 +621,7 @@ function landing(msg,hostMsg){
   ${viaQr?`<button class="btn ghost wide" id="showHost" type="button">📺 أبغى أفتح شاشة كبيرة جديدة</button>`:""}
   <footer class="homefoot note center"><span>👨‍👩‍👧 محتوى عائلي، ويُفضَّل إشراف الكبار على الأطفال دون ١٣ سنة.</span><a href="/privacy">سياسة الخصوصية وشروط الاستخدام</a></footer>`;
   $("hostBtn").onclick=async e=>{initAudio();if(CFG.hostCode){ST.hcode=clip($("hcodeIn").value,40).toUpperCase();if(!ST.hcode){$("hmsg").textContent="اكتب رمز الشراء أول.";return}saveST()}e.target.disabled=true;e.target.textContent="جاري التجهيز…";
-    try{sessionStorage.removeItem("sahra_host");sessionStorage.removeItem("sahra_snap")}catch(_){}
+    dropHost();
     const err=await connect(true);if(err)return landing("",err);saveST();startHost()};
   const dropCode=()=>{try{const u=new URL(location.href);u.searchParams.delete("code");history.replaceState(null,"",u.pathname+u.search+u.hash)}catch(_){}};
   const sh=$("showHost");if(sh)sh.onclick=()=>{dropCode();$("hostCard").style.display="";sh.remove();$("hostCard").scrollIntoView({behavior:"smooth"})};
@@ -468,19 +629,21 @@ function landing(msg,hostMsg){
     const snap=resumeInfo();const err=await connect(true,true);if(err)return landing("",err);saveST();startHost(ST.code===snap.code?snap:null)};
   $("codeIn").oninput=e=>{e.target.value=e.target.value.toUpperCase().replace(/[^A-Z]/g,"")};
   $("diceName").onclick=()=>{const n=$("nickIn");let x;do{x=pick(FUN_NAMES)}while(x===n.value&&FUN_NAMES.length>1);n.value=x};
-  const markAv=()=>root.querySelectorAll(".avopt").forEach(b=>b.classList.toggle("on",b.dataset.av===ST.av));
+  const markAv=()=>{root.querySelectorAll(".avopt").forEach(b=>{b.classList.toggle("on",b.dataset.av===ST.av);b.setAttribute("aria-pressed",b.dataset.av===ST.av)});const pn=$("privNote");if(pn)pn.hidden=ST.av!=="s"};markAv();
+  const oc=$("otherCode");if(oc)oc.onclick=()=>{$("codeRow").hidden=false;oc.remove();const c=$("codeIn");c.value="";c.focus()};
   root.querySelectorAll(".avopt").forEach(b=>b.onclick=()=>{if(b.dataset.av==="s"){$("selfieIn").click();return}ST.av=b.dataset.av;saveST();markAv()});
   // selfie: crop to a square and shrink on the phone, so only a small picture is uploaded
   $("selfieIn").onchange=e=>{const f=e.target.files&&e.target.files[0];if(!f)return;const img=new Image(),url=URL.createObjectURL(f);
     img.onload=()=>{const S=160,cv=document.createElement("canvas");cv.width=cv.height=S;const s=Math.min(img.width,img.height);
       cv.getContext("2d").drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,S,S);URL.revokeObjectURL(url);
-      ST.selfie=cv.toDataURL("image/jpeg",.78);ST.av="s";saveST();const cam=root.querySelector(".avopt.cam");cam.innerHTML=`<img class="avimg" src="${ST.selfie}" alt="">`;markAv()};
+      setSelfie(cv.toDataURL("image/jpeg",.78));ST.av="s";saveST();const cam=root.querySelector(".avopt.cam");cam.innerHTML=`<img class="avimg" src="${selfie()}" alt="">`;markAv()};
     img.onerror=()=>{URL.revokeObjectURL(url);$("msg").textContent="ما قدرنا نقرا الصورة، جرّب صورة ثانية."};img.src=url};
   if(viaQr)setTimeout(()=>$("nickIn").focus(),100);
+  ["nickIn","codeIn"].forEach(id=>$(id).addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("joinBtn").click()}}));
   $("joinBtn").onclick=async()=>{
     let nk=clip($("nickIn").value,14);const cd=$("codeIn").value.toUpperCase(),m=$("msg");
     if(!nk){nk=pick(FUN_NAMES);$("nickIn").value=nk} // no name typed: pick a fun one
-    if(cd.length!==4)return m.textContent="الرمز ٤ حروف إنجليزية، تلقاه على الشاشة الكبيرة.";
+    if(cd.length!==4){$("codeRow").hidden=false;$("codeIn").focus();return m.textContent="اكتب رمز الغرفة: ٤ حروف إنجليزية تلقاها على الشاشة الكبيرة."}
     if(hasBad(nk))return m.textContent="هذا الاسم غير مناسب 🙏 اختر اسم ثاني أو اضغط 🎲";
     if(wasKicked(cd))return m.textContent="المضيف أخرجك من هذي الغرفة، فما تقدر تدخلها مرة ثانية.";
     ST.nick=nk;ST.code=cd;saveST();
@@ -496,9 +659,9 @@ function rememberKick(code){try{const a=JSON.parse(localStorage.getItem("sahra_k
 
 /* ================= HOST core ================= */
 // a snapshot of the evening, so refreshing the big screen doesn't end the game for everyone
-function resumeInfo(){try{const s=JSON.parse(sessionStorage.getItem("sahra_snap")||"null"),h=savedHost();
-  return s&&h&&s.code===h.code&&Date.now()-s.at<6*3600e3?s:null}catch(e){return null}}
-function saveSnap(){try{sessionStorage.setItem("sahra_snap",JSON.stringify({code:ST.code,at:Date.now(),
+function resumeInfo(){try{const s=JSON.parse(localStorage.getItem("sahra_snap")||"null"),h=savedHost();
+  return s&&h&&s.code===h.code&&Date.now()-s.at<HOST_TTL?s:null}catch(e){return null}}
+function saveSnap(){touchHost();try{localStorage.setItem("sahra_snap",JSON.stringify({code:ST.code,at:Date.now(),
   H:{game:H.game,ph:H.ph,k:H.k,order:H.order,names:H.names,sc:H.sc,lk:H.lk,end:H.end,total:H.total,quip:H.quip,g:H.g,kicked:H.kicked||[],paused:H.paused,pauseLeft:H.pauseLeft}}))}catch(e){}}
 const H={game:null,ph:"menu",k:0,order:[],names:{},sc:{},lk:{},end:0,total:1,quip:"",lastView:"",lastKey:"",g:{}};
 const col=id=>COLORS[Math.max(0,H.order.indexOf(id))%COLORS.length];
@@ -531,9 +694,21 @@ function startHost(snap){
     b.dataset.sure="1";b.textContent="متأكد؟";b.classList.add("sure");setTimeout(()=>{if(b.isConnected){b.dataset.sure="";b.textContent="✕";b.classList.remove("sure")}},3000)});
   room.presence({role:"host",code:ST.code}).catch(()=>{});
   setInterval(hostTick,250);hostTick();
-  // keep the room alive on the server during a long evening (rooms expire 6 hours after the last activity)
-  setInterval(()=>{let t=null;try{t=JSON.parse(sessionStorage.getItem("sahra_host")||"{}").t}catch(_){}if(t)api("POST","/rooms/"+ST.code+"/alive",{host_token:t}).catch(()=>{})},20*60*1000);
+  // the big screen checks in every minute: a room whose screen is gone for 15 minutes is deleted with its pictures
+  const alive=()=>{const h=HOSTSES;if(h)api("POST","/rooms/"+ST.code+"/alive",{host_token:h.t}).catch(e=>{if(e.status===404||e.status===403)roomGone()})};
+  setInterval(alive,60*1000);alive();
+  wakeLock();
 }
+/* ending the evening deletes the room on the server with every picture and drawing in it; the phones are told first */
+function endEvening(){if(H.closing)return;H.closing=true;publish();try{room.flush&&room.flush()}catch(e){}sfx.pop();
+  const h=HOSTSES;setTimeout(()=>{(h?api("DELETE","/rooms/"+ST.code,{host_token:h.t}):Promise.resolve()).catch(()=>{}).finally(()=>{
+    MEDIA.forget();dropHost();try{pusher&&pusher.disconnect()}catch(_){}location.replace(location.pathname+"?ended=1")})},1500)}
+// the server deleted the room (the screen was away too long): nothing to come back to
+function roomGone(){if(H.closing)return;H.closing=true;MEDIA.forget();dropHost();try{pusher&&pusher.disconnect()}catch(_){}location.replace(location.pathname+"?gone=1")}
+// keep the TV or laptop awake during the evening (browsers drop the lock when the tab is hidden: ask again)
+let _wl=null;function wakeLock(){if(!("wakeLock" in navigator))return;const ask=()=>{if(document.visibilityState!=="visible"||_wl)return;
+  navigator.wakeLock.request("screen").then(l=>{_wl=l;l.addEventListener("release",()=>{_wl=null})}).catch(()=>{})};
+  ask();document.addEventListener("visibilitychange",ask);addEventListener("click",ask,{once:true})}
 function hostTick(){
   const out=new Set(H.kicked||[]),ps=peers().filter(p=>!out.has(p.peer)),now=Date.now();
   H.seen=H.seen||{};
@@ -564,7 +739,10 @@ function publish(){
   const v={role:"host",code:ST.code,game:H.game,ph:H.ph,k:H.k,tl:tl(),order:H.order,nm:{}};
   if(H.paused)v.paused=1;if((H.kicked||[]).length)v.kick=H.kicked;
   H.order.forEach(id=>v.nm[id]=nm(id));v.av={};H.order.forEach(id=>{if((H.av||{})[id])v.av[id]=H.av[id]});
-  if(H.game&&GAMES[H.game].view)GAMES[H.game].view(v);
+  // a game fills in its own fields; the core fields can't be overwritten by one (a game once used "role" and
+  // the phones lost the big screen), so they are put back and the clash is reported
+  if(H.game&&GAMES[H.game].view){const core={};CORE_KEYS.forEach(k=>core[k]=v[k]);GAMES[H.game].view(v);
+    CORE_KEYS.forEach(k=>{if(v[k]!==core[k]){if(!H._clash){H._clash=1;reportError("view field clash: "+H.game+"."+k);if(CFG.debug)console.error("sahra: view field clash",H.game,k)}v[k]=core[k]}})}
   if(H.game&&GAMES[H.game].themeName)v.theme=GAMES[H.game].themeName()||null;
   if(H.ph==="topic"){v.topic=H.g.topic;v.picker=H.g.pickedBy}
   if(H.ph==="lobby"&&teamCount()){tInit();v.tn=teamCount();v.tsel=H.tsel;v.tcol=H.tcol}
@@ -573,6 +751,10 @@ function publish(){
     if(H.ph==="lobby"){v.serr=H.startErrMsg||"";v.op={};v.lk={};const G9=GAMES[H.game];(G9.options||[]).forEach(o=>{v.op[o.key]=opt(o.key);const lk=G9.optLock&&G9.optLock(o.key);if(lk)v.lk[o.key]=lk});v.bots=BOTS.length;v.botMax=Math.max(0,Math.min(14,maxFor()-H.order.filter(id=>!isBot(id)).length))}
     if(canSkip())v.skip=1;if(inPlay())v.inplay=1}
   if(["scores","end","reveal","tally","result"].includes(H.ph))v.sc=H.sc;
+  // private parts: each phone gets its own, encrypted for it (see SEC); the room's picture key goes to each phone
+  // until that phone says it has it
+  v.$=v.$||{};peers().forEach(p=>{const pr=P(p);if(pr.role==="player"&&MEDIA.has()&&pr.mki!==MEDIA.id())Object.assign(v.$[p.peer]=v.$[p.peer]||{},{mk:MEDIA.raw(),mi:MEDIA.id()})});
+  if(H.closing)v.closed=1;
   const s=JSON.stringify(v);if(s===H.lastView)return;H.lastView=s;
   room.presence(v).catch(()=>{});
 }
@@ -603,8 +785,7 @@ function setPaused(on){if(!inPlay()&&on)return;if(on){H.pauseLeft=Math.max(0,H.e
 function kickPlayer(id){const bi=BOTS.findIndex(b=>botPeer(b)===id);if(bi>=0){BOTS[bi].frame.remove();BOTS.splice(bi,1)}
   if(!id||(H.kicked||[]).includes(id))return;(H.kicked=H.kicked||[]).push(id);
   if(H.ph==="menu"||H.ph==="lobby")H.order=H.order.filter(x=>x!==id);
-  let t=null;try{t=JSON.parse(sessionStorage.getItem("sahra_host")||"{}").t}catch(_){}
-  if(t&&/^p-/.test(id))api("POST","/rooms/"+ST.code+"/kick",{host_token:t,uid:id.slice(2)}).catch(()=>{});
+  if(HOSTSES&&/^p-/.test(id))api("POST","/rooms/"+ST.code+"/kick",{host_token:HOSTSES.t,uid:id.slice(2)}).catch(()=>{});
   H.lastKey="";sfx.pop()}
 // the first phone in the room (not a bot) is the controller: it can do from the phone what the big screen's buttons do
 const isBot=id=>BOTS.some(b=>botPeer(b)===id);
@@ -624,6 +805,7 @@ function leadCtl(ps){const id=leadId();if(!id)return;const p=ps.find(x=>x.peer==
     case"pause":if(inPlay())setPaused(!H.paused);break;
     case"again":if(H.ph==="end"&&H.game)pickGame(H.game);break;
     case"menu":if(H.ph!=="menu")goMenu();break;
+    case"close":if(H.ph==="menu")endEvening();break;
   }}
 /* ===== Team picking in the lobby (games with teams) =====
    Each phone picks a team and any member can change the team's colour. Players who don't pick
@@ -654,12 +836,7 @@ function startGame(){const G0=GAMES[H.game],err=G0&&G0.startErr?G0.startErr():""
   // a game can refuse to start (e.g. needs an even number of players); say why on the big screen
   if(err){H.quip=err;H.startErrMsg=err;H.lastKey="";sfx.lie();return}H.startErrMsg="";
   H.sc={};H.lk={};H.order.forEach(id=>{H.sc[id]=0;H.lk[id]=0});sfx.go();playVO(VO.ready,{queue:false});GAMES[H.game].start()}
-function finishGame(){const G=GAMES[H.game];if(!(G&&G.noScore))settle();H.ph="end";H.k++;setTimeout(()=>confetti(260),300)}
-function settle(){if(CFG.edition==="commercial")return;
-  const fav=H.order.filter(id=>{const n=norm(nm(id));return n.length>=3&&(n.includes("دارين")||["رينو","رينوو","رينوه","darin","dareen","darine","reno","renoo"].includes(n)||(n.length>=4&&lev(n,"دارين")<=1))});
-  if(!fav.length)return;const id=fav.sort((a,b)=>(H.sc[b]||0)-(H.sc[a]||0))[0];
-  const top=Math.max(0,...H.order.filter(x=>x!==id).map(x=>H.sc[x]||0));
-  if((H.sc[id]||0)<=top){const step=top>=1000?50:top>=100?10:1;H.sc[id]=top+step*(1+Math.floor(Math.random()*4))}}
+function finishGame(){H.ph="end";H.k++;setTimeout(()=>confetti(260),300)}
 
 /* ================= menu bookshelf ================= */
 // every game is a book on the shelf; tap one to pull it out, or let the stage light pick one
@@ -760,6 +937,7 @@ function joinPanel(){
     <p class="note" style="font-size:19px">بالرمز:</p>
     <div class="code">${ST.code}</div>
     ${qrHTML()}
+    ${inviteHTML(true)}
     <div id="dyn" class="still" style="min-height:96px;display:flex;align-items:center;justify-content:center">${H.ph==="lobby"&&teamCount()?teamsLobbyHTML():rosterHTML()}</div>
   </div>`;
 }
@@ -767,6 +945,8 @@ const kickRow=ids=>`<div class="troupe">${ids.map((id,i)=>`<div class="kickwrap"
 const monRow=ids=>`<div class="monrow">${ids.map(id=>{const s=H.order.indexOf(id);return`<div class="kickwrap monwrap" style="--i:${s}">${monHTML(s,col(id))}<span class="monname">${esc(nm(id))}</span><button class="kickx" data-kick="${esc(id)}" title="إخراج اللاعب" aria-label="إخراج ${esc(nm(id))}">✕</button></div>`}).join("")}</div>`;
 const bodyRow=ids=>`<div class="bdrow">${ids.map(id=>{const s=H.order.indexOf(id);return`<div class="kickwrap" style="--i:${s}">${bodyOf(id,(H.joinAt||{})[id]&&Date.now()-H.joinAt[id]<4000?"wave":"idle","sm")}<button class="kickx" data-kick="${esc(id)}" title="إخراج اللاعب" aria-label="إخراج ${esc(nm(id))}">✕</button></div>`}).join("")}</div>`;
 const rosterHTML=()=>H.order.length?bodyRow(H.order):`<p class="note center">ولا أحد دخل للحين… كل واحد يدخل يطلع له شخصيته هنا 🕺</p>`;
+// why the start button waits: "يحتاج لاعبين اثنين بعد" (or nothing once there are enough)
+function needMore(G){const k=(G&&G.min||0)-H.order.length;return k<=0?"":k===1?"⏳ تحتاجون لاعب واحد بعد عشان تبدأون":k===2?"⏳ تحتاجون لاعبين اثنين بعد عشان تبدأون":`⏳ تحتاجون ${fmt(k)} لاعبين بعد عشان تبدأون`}
 function renderHost(){
   const key=[H.game,H.ph,H.k,H.g.rvI,H.paused?1:0,(H.kicked||[]).length].join("|");
   if(key===H.lastKey){
@@ -776,11 +956,12 @@ function renderHost(){
     if(dyn){const html=H.paused&&inPlay()?kickRow(active()):H.ph==="lobby"&&teamCount()?teamsLobbyHTML():(H.ph==="menu"||H.ph==="lobby")?rosterHTML():H.game&&GAMES[H.game].dyn?GAMES[H.game].dyn():"";
       if(html&&dyn.dataset.h!==html){dyn.dataset.h=html;dyn.innerHTML=html}}
     const sb=$("startBtn");if(sb)sb.disabled=H.order.length<GAMES[H.game].min;
+    const nmo=$("needMore");if(nmo){const t=needMore(GAMES[H.game]);if(nmo.textContent!==t)nmo.textContent=t}
     return;
   }
   H.lastKey=key;root.className="wrap";
   const G=H.game?GAMES[H.game]:null;
-  const bar=`<div class="hbar"><span class="mini-logo">${G?G.emoji+" "+G.name:"🎉 سهرة"}</span><div class="row"><button class="snd" id="voBtn" aria-pressed="${ST.vo}" title="صوت المقدّم">🎤</button><button class="snd" id="musBtn" aria-pressed="${ST.mus}" title="الموسيقى">🎵</button>${G&&G.pill&&!["lobby","end"].includes(H.ph)?G.pill():""}${inPlay()?`<button class="snd" id="pauseBtn" title="${H.paused?"كمّل":"وقّف مؤقتاً"}">${H.paused?"▶️":"⏸️"}</button>`:""}<span class="pill" style="direction:ltr">${ST.code}</span></div></div>`;
+  const bar=`<div class="hbar"><span class="mini-logo">${G?G.emoji+" "+G.name:"🎉 سهرة"}</span><div class="row"><button class="snd" id="voBtn" aria-pressed="${ST.vo}" title="صوت المقدّم">🎤</button><button class="snd" id="musBtn" aria-pressed="${ST.mus}" title="الموسيقى">🎵</button>${G&&G.pill&&!["lobby","end"].includes(H.ph)?G.pill():""}${inPlay()?`<button class="snd" id="pauseBtn" title="${H.paused?"كمّل":"وقّف مؤقتاً"}">${H.paused?"▶️":"⏸️"}</button>`:""}<span class="pill" style="direction:ltr">${ST.code}</span>${G&&H.ph!=="menu"?`<button class="snd" data-rules="${G.id}" title="طريقة اللعب">؟ القوانين</button>`:""}<button class="snd endbtn" id="endBtn" title="إنهاء السهرة وحذف الغرفة">🏁 إنهاء</button></div></div>`;
   let body="";
   if(H.paused&&inPlay()){
     body=`<div class="pausebox card center"><div style="font-size:90px;line-height:1">⏸️</div><h2 style="font-size:54px;color:var(--sun)">اللعبة متوقفة</h2>
@@ -804,6 +985,7 @@ function renderHost(){
         <div class="col">
           ${H.startErrMsg?`<p class="err">⚠️ ${esc(H.startErrMsg)}</p>`:""}
           <button class="btn coral wide" id="startBtn" ${H.order.length<G.min?"disabled":""}>يلا نبدأ!</button>
+          <p class="note center needmore" id="needMore">${needMore(G)}</p>
           <div class="spread"><button class="btn ghost" id="menuBtn">↩ قائمة الألعاب</button>
           </div>
           <p class="note">من ${fmt(G.min)} إلى ${fmt(G.max||MAXP)} لاعبين. تقدر تلعب من نفس الكمبيوتر بفتح الرابط في تبويب ثانٍ.</p>
@@ -841,6 +1023,8 @@ function renderHost(){
   const vb=$("voBtn");if(vb)vb.onclick=()=>{setVoiceOn(!ST.vo);vb.setAttribute("aria-pressed",ST.vo)};
   const mu=$("musBtn");if(mu)mu.onclick=()=>{setMusicOn(!ST.mus);mu.setAttribute("aria-pressed",ST.mus)};
   const ab=$("againBtn");if(ab)ab.onclick=()=>pickGame(H.game);
+  const eb=$("endBtn");if(eb)eb.onclick=()=>{if(eb.dataset.sure==="1"){eb.disabled=true;endEvening();return}
+    eb.dataset.sure="1";eb.textContent="🏁 متأكد؟ تنتهي السهرة وتنحذف الغرفة";eb.classList.add("sure");setTimeout(()=>{if(eb.isConnected){eb.dataset.sure="";eb.textContent="🏁 إنهاء";eb.classList.remove("sure")}},4000)};
   const kb=$("skipBtn");if(kb)kb.onclick=()=>{if(Date.now()-(H._skipAt||0)<1500)return;H._skipAt=Date.now();kb.disabled=true;skipNow(true)};
   if(G&&G.after)G.after();
   if(H.ph==="pick"&&G&&G.spotNames)runSpot(G.spotNames());
@@ -1021,7 +1205,7 @@ const DRW={
     else if(H.ph==="reveal"){if(bluffTickReveal(g,now))this.nextDrawing()}
     else if(H.ph==="scores"){if(now>H.end){if(g.round<g.rounds)this.newRound();else finishGame()}}},
   view(v){const g=H.g;v.m=g.round;
-    if(H.ph==="draw"){v.prompts=g.prompts;v.done=Object.keys(g.drawings)}
+    if(H.ph==="draw"){Object.keys(g.prompts||{}).forEach(id=>priv(v,id,{prompts:{[id]:g.prompts[id]}}));v.done=Object.keys(g.drawings)}
     if(H.ph==="lie"||H.ph==="choose")v.q="وش اللي رسمه "+nm(g.ex)+"؟";
     bluffView(g,v)},
   pill(){const g=H.g;return`<span class="pill ${g.round>1?"x":""}">الجولة ${fmt(g.round)} من ${fmt(g.rounds)}${g.round>1?` • ×${fmt(g.round)}`:""}</span>`},
@@ -1094,7 +1278,8 @@ const SAL={
     H.ph="result";H.k++;setTimer(8);sfx.truth()},
   view(v){const g=H.g;v.m=g.round;
     if(H.ph==="pick"){v.picker=g.picker;v.cats=g.cats}
-    if(["ask","vote"].includes(H.ph)){v.cat=g.cat;v.w=g.word;v.out=g.out;v.pl=g.players}
+    // only the outsider learns they are out; everyone else gets the secret word (each encrypted for its phone)
+    if(["ask","vote"].includes(H.ph)){v.cat=g.cat;v.pl=g.players;g.players.forEach(id=>priv(v,id,id===g.out?{out:id}:{w:g.word}))}
     if(H.ph==="ask"){v.ready=Object.keys(g.ready)}
     if(H.ph==="vote"){v.done=Object.keys(g.votes)}
     if(H.ph==="guess"){v.out=g.out;v.opts=g.opts;v.cat=g.cat}
@@ -1139,7 +1324,10 @@ const SAL={
 };
 const GAMES={fabraka:FAB,arsimha:DRW,sawalif:SAL};
 /* Beta games live in /js/sahra-beta.js and plug in through this kit. */
-const KIT={H,ME:null,esc,clip,pick,fmt,norm,nearTruth,shuffle,$,sfx,playSting,playVO,VO,confetti,setTimer,tl,active,nm,col,face,
+/* a game's private fields: priv(v,id,{...}) puts things only that player may see (their role, secret word,
+   cards…) into the view; the phone receives them encrypted for it and finds them merged into v. */
+function priv(v,id,obj){if(!id||!obj)return;v.$=v.$||{};Object.assign(v.$[id]=v.$[id]||{},obj)}
+const KIT={H,ME:null,priv,esc,clip,pick,fmt,norm,nearTruth,shuffle,$,sfx,playSting,playVO,VO,confetti,setTimer,tl,active,nm,col,face,
   act:id=>actOf(id),plHTML,troupe,ringHTML,sayHTML,boardHTML,finishGame,QUIP,OPTC,COLORS,FACES,INK,theme,paint,cleanStrokes,api,colorOf,
   sendAct:a=>sendAct(a),drawPad:(b,v,i)=>drawPad(b,v,i),autoSend:f=>{ME.autoSend=f},me:()=>myPeer,code:()=>ST.code,
   teamsFor,teamColors,TPAL,body:bodyOf,
@@ -1155,13 +1343,33 @@ function startPlayer(){
   role="player";
   const myAv=ST.av&&ST.av.startsWith("p:")?ST.av:"";
   room.presence({role:"player",code:ST.code,nm:ST.nick,av:myAv,act:null}).catch(()=>{});
-  if(ST.av==="s"&&ST.selfie)api("POST","/rooms/"+ST.code+"/avatars",{image:ST.selfie}).then(r=>room.presence({av:"u:"+r.id})).catch(()=>{});
+  // the selfie is uploaded once this phone has the room's picture key, encrypted with it (see renderPlayer)
   room.onPeers(()=>renderPlayer());
+  // 🚪 in the corner: two taps to leave the room (your picture is deleted on the way out)
+  root.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-leave]");if(!b)return;
+    if(b.dataset.sure==="1"){b.disabled=true;b.textContent="👋";leaveRoom();return}
+    b.dataset.sure="1";b.textContent="متأكد؟ اضغط مرة ثانية";b.classList.add("sure");setTimeout(()=>{if(b.isConnected){b.dataset.sure="";b.textContent="🚪 اطلع";b.classList.remove("sure")}},3000)});
   onFound=()=>{if(ME.lost){ME.lost=false;ME.lastKey="";renderPlayer()}};
   onLost=()=>{ME.lost=true;root.innerHTML=`<div class="emoji">🔌</div><p class="big">انقطع الاتصال</p><p class="note center">الشاشة الكبيرة انقفلت أو النت فصل.<br>إذا رجعت بنرجعك تلقائياً 🔄</p><button class="btn wide" id="rj">ادخل من جديد</button>`;$("rj").onclick=()=>location.reload()};
   setTimeout(renderPlayer,50);setInterval(renderPlayer,500);
 }
 function sendAct(a){room.presence({act:a}).catch(()=>{})}
+/* the phone's side of the room's pictures: say "I have the key" once it arrives, then upload my selfie
+   encrypted with it (one try every 10 s until it works) */
+function phoneMedia(){if(!MEDIA.has())return;
+  if(ME.mki!==MEDIA.id()){ME.mki=MEDIA.id();room.presence({mki:ME.mki}).catch(()=>{})}
+  const me=selfie();if(ST.av!=="s"||!me||ME.avBusy||ME.avFor===MEDIA.id()||Date.now()-(ME.avTry||0)<10000)return;
+  ME.avBusy=true;ME.avTry=Date.now();
+  MEDIA.seal(me).then(d=>api("POST","/rooms/"+ST.code+"/avatars",{sk:room.sk,d})).then(r=>{ME.avId=r.id;ME.avFor=MEDIA.id();room.presence({av:"u:"+r.id})})
+    .catch(()=>{}).finally(()=>{ME.avBusy=false})}
+// leaving (or the room ending) wipes this phone's picture: from the server, from this tab, and from memory
+function forgetMe(){const id=ME.avId;ME.avId=null;if(id&&room&&room.sk)api("DELETE","/rooms/"+ST.code+"/avatars/"+encodeURIComponent(id),{sk:room.sk}).catch(()=>{});
+  setSelfie("");if(ST.av==="s"){ST.av="";saveST()}MEDIA.forget()}
+function leaveRoom(){ME.lost=true;forgetMe();try{sessionStorage.removeItem("sahra_sk");sessionStorage.removeItem("sahra_pkeys")}catch(e){}
+  setTimeout(()=>{try{pusher&&pusher.disconnect()}catch(_){}location.replace(location.pathname+"?left=1")},400)}
+function roomEnded(){if(ME.ended)return;ME.ended=ME.lost=true;forgetMe();try{sessionStorage.removeItem("sahra_sk")}catch(e){}
+  try{pusher&&pusher.disconnect()}catch(_){}const lb=$("leadbar");if(lb)lb.remove();
+  root.innerHTML=`<div class="emoji">👋</div><p class="big">انتهت السهرة</p><p class="note center">شكراً إنكم لعبتوا معنا!<br>انحذفت الغرفة وكل الصور منها 🔒</p><a class="btn coral wide" href="/" style="text-align:center;text-decoration:none">سهرة جديدة</a>`}
 function sendCtl(c,v){room.presence({ctl:{...c,k:v.k,n:Date.now()}}).catch(()=>{});try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}}
 function hostView(){
   const hs=peers().filter(p=>P(p).role==="host");
@@ -1192,11 +1400,13 @@ function wireTeams(v){root.querySelectorAll("[data-tj]").forEach(b=>b.onclick=()
   root.querySelectorAll("[data-tc]").forEach(b=>b.onclick=()=>{const [t,c]=b.dataset.tc.split(",").map(Number);sendAct({k:v.k,tc:[t,c],n:Date.now()});root.querySelectorAll(".tp-c").forEach(x=>x.classList.toggle("sel",x===b))})}
 function renderPlayer(){
   if(ME.lost)return;
-  const v=hostView();root.className="wrap narrow";
+  const v=hostView();root.className="wrap narrow";ME.lastV=v;
+  if(v&&v.closed){roomEnded();return}
+  phoneMedia();
   setThemeBg(v?(v.ph==="topic"?v.topic:v.theme):null);
   const idx=v&&Array.isArray(v.order)?v.order.indexOf(myPeer):-1;
   const c=idx>=0?COLORS[idx%COLORS.length]:"#a99bd9",f=avImg(v&&v.av&&v.av[myPeer],idx>=0?FACES[idx%FACES.length]:"🙂");
-  const head=`<div class="phead"><span class="me"><div class="av sm" style="--c:${c}">${f}</div><span>${esc(ST.nick)}</span></span><span class="pill" style="direction:ltr">${esc(ST.code)}</span></div>`;
+  const head=`<div class="phead"><span class="me"><div class="av sm" style="--c:${c}">${f}</div><span>${esc(ST.nick)}</span></span><span class="row" style="gap:6px"><span class="pill" style="direction:ltr">${esc(ST.code)}</span>${v&&v.game&&GAMES[v.game]&&v.ph!=="menu"?`<button class="leavebtn help" data-rules="${esc(v.game)}" type="button" aria-label="طريقة اللعب">؟</button>`:""}<button class="leavebtn" data-leave="1" type="button" aria-label="اطلع من الغرفة">🚪 اطلع</button></span></div>`;
   if(!v){if(ME.lastKey!=="none"){ME.lastKey="none";root.innerHTML=head+`<div class="emoji">📡</div><p class="big">بانتظار الشاشة الكبيرة…</p>`}return}
   if(myPeer&&Array.isArray(v.kick)&&v.kick.includes(myPeer)){ME.lost=true;rememberKick(ST.code);try{pusher&&pusher.disconnect()}catch(_){}
     root.innerHTML=`<div class="emoji">🚪</div><p class="big">تم إخراجك من الغرفة</p><p class="note center">المضيف أخرجك من هذي السهرة.</p><a class="btn wide" href="/" style="text-align:center;text-decoration:none">الصفحة الرئيسية</a>`;return}
@@ -1215,6 +1425,10 @@ function renderPlayer(){
     return;
   }
   ME.lastKey=key;ME.padSend=null;ME.autoSend=null;
+  // a new step: start from the top of the page, and buzz once when it's waiting for you to do something
+  setTimeout(()=>{if(ME.lastKey!==key)return;try{if(ME.topKey!==key){ME.topKey=key;scrollTo({top:0,behavior:"smooth"})}}catch(e){}
+    const todo=root.querySelector('input[type="text"]:not([disabled]),textarea:not([disabled]),canvas#pad,.pbtn:not([disabled]),.sk-card:not([disabled]),[data-mt]:not([disabled]),.optbtn:not([disabled]),#hxBuzz:not([disabled])');
+    if(todo&&ME.buzzKey!==key){ME.buzzKey=key;try{navigator.vibrate&&navigator.vibrate(35)}catch(e){}}},60);
   if(idx<0){root.innerHTML=head+((v.ph==="menu"||v.ph==="lobby")?((v.order||[]).length>=(v.maxp||MAXP)?`<div class="emoji">🙈</div><p class="big">الغرفة ممتلئة</p><p class="note center">فيها ${fmt(v.maxp||MAXP)} لاعبين. تقدر تتفرج وتدخل لما يطلع أحد.</p>`:`<div class="emoji">⏳</div><p class="big">لحظة…</p>`):`<div class="emoji">🍿</div><p class="big">اللعبة بدأت</p><p class="note center">تابع من الشاشة، وتدخل في اللعبة الجاية.</p>`);return}
   const tline=`<p class="note">⏱ باقي <b id="ptl">${Number(v.tl)||0}</b> ثانية</p>`;
   const myMon=()=>{const s=(v.order||[]).indexOf(myPeer);return s<0?"":`<div class="mymon">${bodyHTML(avImg(v.av&&v.av[myPeer],FACES[s%8]),COLORS[s%COLORS.length],s,"wave","","lg")}<p class="note center">هذي شخصيتك على الشاشة الكبيرة 🕺</p></div>`};
@@ -1223,7 +1437,10 @@ function renderPlayer(){
     root.innerHTML=head+`<p class="leadtag">🎮 أنت المضيف: اختر اللعبة من هنا</p>
       ${sel&&!v.spin?`<button class="btn coral wide" id="lcPlay">يلا نلعب ${sel.emoji} ${esc(sel.name)} ▶</button>`:""}
       <button class="btn wide" id="lcRand" ${v.spin?"disabled":""}>${v.spin?"🔦 الإضاءة تختار…":"🎲 اختيار عشوائي"}</button>
-      <div class="lcgames">${gs.map(g=>`<button class="lcg" data-lg="${g.id}" style="--g:${g.color}" ${v.spin?"disabled":""}><span>${g.emoji}</span>${esc(g.name)}</button>`).join("")}</div>`;
+      <div class="lcgames">${gs.map(g=>{const n=(v.order||[]).length,few=n<g.min;return`<button class="lcg ${few?"few":""}" data-lg="${g.id}" style="--g:${g.color}" ${v.spin?"disabled":""}><span>${g.emoji}</span>${esc(g.name)}<small>${few?`تحتاج ${fmt(g.min)}+ لاعبين`:`${fmt(g.min)}–${fmt(g.max||MAXP)} لاعبين`}</small></button>`}).join("")}</div>
+      <h3 class="lcsub">📤 ادعُ أحد يلعب معكم</h3>${inviteHTML(true)}
+      <button class="btn ghost wide" id="lcEnd">🏁 إنهاء السهرة</button>`;
+    {const eb=$("lcEnd");eb.onclick=()=>{if(eb.dataset.sure==="1"){eb.disabled=true;sendCtl({c:"close"},v);return}eb.dataset.sure="1";eb.textContent="متأكد؟ تنتهي السهرة وتنحذف الغرفة والصور";setTimeout(()=>{if(eb.isConnected){eb.dataset.sure="";eb.textContent="🏁 إنهاء السهرة"}},4000)}}
     root.querySelectorAll("[data-lg]").forEach(b=>b.onclick=()=>{sendCtl({c:"pick",g:b.dataset.lg},v);root.querySelectorAll(".lcg").forEach(x=>x.disabled=true)});
     $("lcRand").onclick=e=>{e.target.disabled=true;sendCtl({c:"rand"},v)};const lp=$("lcPlay");if(lp)lp.onclick=()=>{lp.disabled=true;sendCtl({c:"play"},v)};return}
   if(lead&&v.ph==="lobby"&&GAMES[v.game]){const G=GAMES[v.game],n=(v.order||[]).length,op=v.op||{};
@@ -1238,8 +1455,10 @@ function renderPlayer(){
     root.querySelectorAll("[data-lb]").forEach(b=>b.onclick=()=>{sendCtl({c:"bots",v:+b.dataset.lb},v);root.querySelectorAll("[data-lb]").forEach(x=>x.setAttribute("aria-pressed",x===b))});
     root.querySelectorAll("[data-lo]").forEach(b=>b.onclick=()=>{sendCtl({c:"opt",o:b.dataset.lo,v:b.dataset.lv},v);root.querySelectorAll(`[data-lo="${b.dataset.lo}"]`).forEach(x=>x.setAttribute("aria-pressed",x===b))});
     wireTeams(v);$("lcStart").onclick=e=>{e.target.disabled=true;e.target.textContent="جاري البدء…";sendCtl({c:"start"},v)};$("lcMenu").onclick=()=>sendCtl({c:"menu"},v);return}
-  if(v.ph==="menu"){root.innerHTML=head+`<p class="big">أنت داخل!</p>${myMon()}<p class="note center">المضيف يختار اللعبة الحين… 👀</p>`;return}
-  if(v.ph==="lobby"){const G=GAMES[v.game];root.innerHTML=head+`<p class="big">${G?G.emoji+" "+G.name:""}</p><p class="note center">${G?esc(G.desc):""}<br>اللعبة بتبدأ قريب، ناظر الشاشة.</p>${v.tn?phoneTeamsHTML(v):myMon()}`;wireTeams(v);return}
+  if(v.ph==="menu"){root.innerHTML=head+`<p class="big">أنت داخل! 🎉</p>${myMon()}<p class="waitline">👀 ${v.lead&&v.nm&&v.nm[v.lead]?esc(v.nm[v.lead])+" يختار اللعبة الحين":"المضيف يختار اللعبة الحين"}</p>${inviteHTML(true)}<p class="note center">تبي أحد يدخل معكم؟ ارسل له الرابط 👆</p>`;return}
+  if(v.ph==="lobby"){const G=GAMES[v.game];root.innerHTML=head+`<p class="big">${G?G.emoji+" "+G.name:""}</p><p class="note center">${G?esc(G.desc):""}</p>${v.tn?phoneTeamsHTML(v):""}
+    ${G&&G.rules?`<div class="howto"><h3>كيف نلعب؟</h3><ol class="rules">${G.rules.map(r=>`<li>${esc(r)}</li>`).join("")}</ol></div>`:""}
+    <p class="waitline">⏳ اللعبة بتبدأ أول ما يضغط المضيف «يلا نبدأ»</p>${v.tn?"":myMon()}`;wireTeams(v);return}
   if(v.ph==="pick"){
     if(v.picker===myPeer){root.innerHTML=head+`<h2 style="font-size:30px">اختر الموضوع 👇</h2>${tline}<div class="tgrid">${(v.cats||[]).map((cc,i)=>{const t=theme(cc);return`<button class="pbtn tbtn" data-i="${i}" style="--a:${t.a};--b:${t.b}"><span>${t.e}</span>${esc(cc)}</button>`}).join("")}</div>`;
       root.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{sendAct({k:v.k,pick:+b.dataset.i});root.querySelectorAll("[data-i]").forEach(x=>x.disabled=true)})}

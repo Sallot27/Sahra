@@ -9,7 +9,7 @@ Route::get('/', [GameController::class, 'index'])->name('game');
 
 // Privacy policy and terms of use (Arabic).
 Route::view('/privacy', 'privacy', [
-    'updated' => 'نوفمبر ٢٠٢٦',
+    'updated' => 'ديسمبر ٢٠٢٦',
     'contact' => config('sahra.contact'),
 ])->name('privacy');
 

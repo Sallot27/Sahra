@@ -2,6 +2,6 @@
 
 use Illuminate\Support\Facades\Schedule;
 
-// Remove rooms, drawings and selfies older than 6 hours, as the privacy page promises.
-// Runs every hour; needs the scheduler enabled on Laravel Cloud.
-Schedule::command('model:prune')->hourly()->onOneServer()->withoutOverlapping();
+// Remove rooms whose big screen has gone (with their pictures and drawings), as the privacy page promises.
+// Rooms are also cleaned up whenever someone opens or joins a room, so this is a safety net.
+Schedule::command('model:prune')->everyFiveMinutes()->onOneServer()->withoutOverlapping();

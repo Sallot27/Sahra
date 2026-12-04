@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use Illuminate\Support\Facades\Http;
+
 /**
  * Reverb connection settings. On Laravel Cloud these REVERB_* variables are
  * injected automatically when a WebSocket application is attached.
@@ -42,5 +44,44 @@ class Reverb
             'auth' => "{$key}:{$signature}",
             'channel_data' => $channelData,
         ];
+    }
+
+    /**
+     * Ids of the members in a presence channel, asked from Reverb's HTTP API (the same API Pusher has).
+     * Returns null when Reverb cannot be asked; callers then let the phone in rather than lock everyone out.
+     */
+    public static function channelUsers(string $channel): ?array
+    {
+        $appId = (string) config('reverb.apps.apps.0.app_id');
+        $host = (string) config('reverb.apps.apps.0.options.host');
+        if ($appId === '' || $host === '' || ! self::configured()) {
+            return null;
+        }
+
+        $scheme = (string) config('reverb.apps.apps.0.options.scheme', 'https');
+        $port = (int) config('reverb.apps.apps.0.options.port', 443);
+        $path = "/apps/{$appId}/channels/{$channel}/users";
+        $query = [
+            'auth_key' => (string) config('reverb.apps.apps.0.key'),
+            'auth_timestamp' => (string) time(),
+            'auth_version' => '1.0',
+        ];
+        ksort($query);
+        $qs = http_build_query($query);
+        $query['auth_signature'] = hash_hmac('sha256', "GET\n{$path}\n{$qs}", (string) config('reverb.apps.apps.0.secret'));
+
+        try {
+            $res = Http::timeout(2)->get("{$scheme}://{$host}:{$port}{$path}", $query);
+            if (! $res->ok()) {
+                return null;
+            }
+
+            return array_values(array_filter(array_map(
+                fn ($u) => is_array($u) && isset($u['id']) ? (string) $u['id'] : null,
+                (array) $res->json('users', [])
+            )));
+        } catch (\Throwable) {
+            return null;
+        }
     }
 }

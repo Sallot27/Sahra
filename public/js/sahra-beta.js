@@ -184,7 +184,9 @@ B.push(K=>{
       g.best=count.indexOf(Math.max(...count));H.ph="rated";H.k++;setTimer(8);sfx.truth();confetti()},
     doneMap(){const g=H.g;return["write0","sketch","guessd"].includes(H.ph)?g.got:H.ph==="rate"?g.votes:null},
     view(v){const g=H.g;
-      if(["write0","sketch","guessd"].includes(H.ph)){v.task={};g.chains.forEach((ch,c)=>{const id=this.who(c,g.s);const p=lastItem(ch);v.task[id]=p?(p.t==="w"?{t:"w",x:p.x}:{t:"d",id:p.id,by:p.by}):null});v.done=Object.keys(g.got)}
+      // who has a task is public; what the task is (the line or drawing before yours) only reaches your phone
+      if(["write0","sketch","guessd"].includes(H.ph)){v.task={};g.chains.forEach((ch,c)=>{const id=this.who(c,g.s);const p=lastItem(ch);v.task[id]=null;
+        if(p)K.priv(v,id,{task:{[id]:p.t==="w"?{t:"w",x:p.x}:{t:"d",id:p.id,by:p.by}}})});v.done=Object.keys(g.got)}
       if(H.ph==="rate"){v.opts=g.chains.map((ch,c)=>({c,x:(ch[0]&&ch[0].x)||"…",own:g.pl[c]}));v.done=Object.keys(g.votes)}
       if(H.ph==="rated")v.sc=H.sc},
     pill(){const g=H.g;return H.ph==="show"?`<span class="pill">السلسلة ${fmt(g.ci+1)} من ${fmt(g.chains.length)}</span>`:g.s>=0&&g.s<g.steps?`<span class="pill">الخطوة ${fmt(g.s+1)} من ${fmt(g.steps)}</span>`:""},
@@ -273,7 +275,7 @@ B.push(K=>{
       H.ph="verdict";H.k++;setTimer(7);playSting("sting_reveal",sfx.drum);setTimeout(()=>{if(d.win){sfx.truth();confetti()}else sfx.lie()},1500)},
     doneMap(){const g=H.g;if(H.ph==="argue"){const m={};g.debates.forEach(d=>Object.keys(d.args).forEach(id=>m[id]=1));return m}if(H.ph==="judge")return g.debates[g.di].votes;return null},
     view(v){const g=H.g;
-      if(H.ph==="argue"){v.roles={};g.debates.forEach(d=>{v.roles[d.A]={q:d.t.q,side:d.t.a,vs:d.t.b,op:d.B};v.roles[d.B]={q:d.t.q,side:d.t.b,vs:d.t.a,op:d.A}});v.done=Object.keys(this.doneMap())}
+      if(H.ph==="argue"){g.debates.forEach(d=>{K.priv(v,d.A,{roles:{[d.A]:{q:d.t.q,side:d.t.a,vs:d.t.b,op:d.B}}});K.priv(v,d.B,{roles:{[d.B]:{q:d.t.q,side:d.t.b,vs:d.t.a,op:d.A}}})});v.done=Object.keys(this.doneMap())}
       if(H.ph==="judge"){const d=g.debates[g.di];v.d={q:d.t.q,a:d.t.a,b:d.t.b,A:d.A,B:d.B};v.done=Object.keys(d.votes)}
       if(["verdict","scores"].includes(H.ph))v.sc=H.sc},
     pill(){const g=H.g;return`<span class="pill">الجولة ${fmt(g.round)} من ${fmt(g.rounds)}</span>`},
@@ -1161,7 +1163,7 @@ B.push(K=>{
     doneMap(){return null},
     view(v){const g=H.g;if(!g.pl)return;v.cols=g.cols;v.team=g.team;v.t=g.t;v.actor=g.actor;v.nt=g.nt;
       if(H.ph==="wpick")v.offer=g.offer.map(k=>[k,TOPIC[k].e,TOPIC[k].n]);
-      if(H.ph==="wact"){v.word=g.word;v.cat=TOPIC[g.cat].e+" "+TOPIC[g.cat].n;v.skips=g.skips;v.wrong=g.wrong}
+      if(H.ph==="wact"){K.priv(v,g.actor,{word:g.word});v.cat=TOPIC[g.cat].e+" "+TOPIC[g.cat].n;v.skips=g.skips;v.wrong=g.wrong}
       if(H.ph==="wres"){v.word=g.word;v.ok=g.ok;v.gain=g.gain}},
     pill(){const g=H.g;return`<span class="pill">${[...Array(g.nt).keys()].map(t=>`${TE[t]} ${fmt(g.tp[t])}`).join(" • ")} • الدور ${fmt(Math.min(g.turn,g.total))} من ${fmt(g.total)}</span>`},
     teamsHTML(){const g=H.g;return`<div class="wl-teams">${[...Array(g.nt).keys()].map(t=>`<div class="wl-team ${t===g.t&&H.ph!=="wscore"?"on":""}" style="--c:${TC[t]}"><b>${TE[t]} ${TEAM[t]}</b><span>${fmt(g.tp[t])}</span><div>${g.pl.filter(id=>g.team[id]===t).map(id=>`<i class="${id===g.actor&&t===g.t?"act":""}">${esc(nm(id))}</i>`).join("")}</div></div>`).join("")}</div>`},
@@ -1250,7 +1252,7 @@ B.push(K=>{
     reveal(){const g=H.g;g.ri++;if(g.ri>=g.order.length)return this.gallery();g.cur=g.order[g.ri];H.ph="sshow";H.k++;setTimer(4);sfx.swoosh();sfx.pop()},
     gallery(){const g=H.g;g.history.push({s:g.s,picks:{...g.picks}});H.ph="sall";H.k++;setTimer(Object.keys(g.picks).length?7:3);if(Object.keys(g.picks).length)confetti(50)},
     doneMap(){const g=H.g;return H.ph==="spick"?g.picks:null},
-    view(v){const g=H.g;if(!g.hands)return;v.s=g.s;v.hands=g.hands;v.pl=g.pl;v.cur=g.cur;v.done=Object.keys(g.picks||{});v.r=g.round;v.rr=g.rounds},
+    view(v){const g=H.g;if(!g.hands)return;v.s=g.s;Object.keys(g.hands).forEach(id=>K.priv(v,id,{hands:{[id]:g.hands[id]}}));v.pl=g.pl;v.cur=g.cur;v.done=Object.keys(g.picks||{});v.r=g.round;v.rr=g.rounds},
     pill(){const g=H.g;return`<span class="pill">الموقف ${fmt(Math.min(g.round,g.rounds))} من ${fmt(g.rounds)}</span>`},
     scnHTML(small){return this.itemHTML(H.g.s,small)},
     itemHTML(it,small){if(it&&it.t==="c")return`<div class="sk-chat ${small?"sm":""}"><div class="sk-chat-top">📱 رسالة من <b>${esc(it.f)}</b></div>
@@ -1632,8 +1634,12 @@ B.push(K=>{
       else if(H.ph==="mvres"){if(now>H.end){const w=this.winner();if(w)return this.end(w);this.night()}}
       else if(H.ph==="mend"){if(now>H.end)K.finishGame()}},
     doneMap(){const g=H.g;if(H.ph==="mvote")return g.votes;if(H.ph==="mrole")return g.ready;return null},
-    view(v){const g=H.g;if(!g.role)return;v.pl=g.pl;v.rl=g.role;v.dead=g.dead;v.night=g.night;
-      if(H.ph==="mnight"){v.picks=g.picks;v.save=g.save;v.shot=g.shot}
+    // roles are secret until the end: each phone gets its own role (the mafia also see each other and their picks)
+    view(v){const g=H.g;if(!g.role)return;v.pl=g.pl;v.dead=g.dead;v.night=g.night;
+      if(H.ph==="mend")v.rl=g.role;
+      else{const maf=g.pl.filter(id=>g.role[id]==="maf");
+        g.pl.forEach(id=>{const r=g.role[id],rl={[id]:r};if(r==="maf")maf.forEach(m=>rl[m]="maf");
+          K.priv(v,id,r==="maf"&&H.ph==="mnight"?{rl,picks:g.picks}:{rl})})}
       if(H.ph==="mvote")v.voted=Object.keys(g.votes);
       if(H.ph==="mdawn")v.ev=g.ev;if(H.ph==="mvres")v.out=g.out;if(H.ph==="mend")v.win=g.win},
     pill(){const g=H.g,a=this.alive();return`<span class="pill">${g.night?`الليلة ${fmt(g.night)} • `:""}أحياء ${fmt(a.length)} • ${planText(g.plan)}</span>`},

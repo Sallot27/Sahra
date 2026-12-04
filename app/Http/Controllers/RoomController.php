@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Avatar;
 use App\Models\Room;
 use App\Support\Profanity;
 use App\Support\Reverb;
@@ -12,6 +13,12 @@ use Illuminate\Support\Str;
 class RoomController extends Controller
 {
     private const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+
+    /** a phone's secret (kept in its own tab) */
+    private const SECRET = 'regex:/^[A-Za-z0-9_-]{20,64}$/';
+
+    /** a public P-256 key, raw and base64 (65 bytes) */
+    private const PUBKEY = 'regex:/^[A-Za-z0-9+\/]{86}[A-Za-z0-9+\/=]{2}$/';
 
     /** The big screen opens a room and gets a secret host token back. */
     public function store(Request $request): JsonResponse
@@ -40,12 +47,12 @@ class RoomController extends Controller
             }
 
             $existing = Room::where('code', $code)->first();
-            if ($existing && $existing->updated_at->gt(now()->subHours(6))) {
+            if ($existing && ! $existing->expired()) {
                 continue; // code still in use
             }
-            $existing?->delete();
+            $existing?->delete(); // an old room goes with its pictures and drawings
 
-            $token = Str::random(40);
+            $token = Str::random(48);
             Room::create([
                 'code' => $code,
                 'host_token_hash' => hash('sha256', $token),
@@ -61,23 +68,40 @@ class RoomController extends Controller
     /** A phone checks the code before connecting. */
     public function show(string $code): JsonResponse
     {
-        $room = Room::where('code', strtoupper($code))->first();
+        $room = Room::open($code);
 
-        if (! $room || $room->updated_at->lt(now()->subHours(6))) {
+        if (! $room) {
             return response()->json(['message' => 'room_not_found'], 404);
         }
 
         return response()->json(['code' => $room->code]);
     }
 
-    /** The big screen removes a player; that player cannot join this room again. */
+    /** The big screen ends the evening: the room is deleted with every picture and drawing in it. */
+    public function destroy(Request $request, string $code): JsonResponse
+    {
+        $room = Room::where('code', strtoupper($code))->first();
+
+        if (! $room) {
+            return response()->json(['ok' => true]); // already gone
+        }
+        if (! $room->checkHostToken((string) $request->input('host_token', ''))) {
+            return response()->json(['message' => 'forbidden'], 403);
+        }
+
+        $room->delete();
+
+        return response()->json(['ok' => true]);
+    }
+
+    /** The big screen removes a player; that player cannot join this room again and their picture is deleted. */
     public function kick(Request $request, string $code): JsonResponse
     {
         $data = $request->validate([
             'host_token' => ['required', 'string', 'max:64'],
-            'uid' => ['required', 'string', 'regex:/^[a-z0-9]{6,24}$/'],
+            'uid' => ['required', 'string', 'regex:/^[a-f0-9]{16}$/'],
         ]);
-        $room = Room::where('code', strtoupper($code))->first();
+        $room = Room::open($code);
 
         if (! $room || ! $room->checkHostToken($data['host_token'])) {
             return response()->json(['message' => 'forbidden'], 403);
@@ -88,63 +112,86 @@ class RoomController extends Controller
             $kicked[] = $data['uid'];
         }
         $room->forceFill(['kicked' => $kicked])->save();
+        Avatar::where('room_code', $room->code)->where('owner', $data['uid'])->delete();
 
         return response()->json(['ok' => true]);
     }
 
-    /** The big screen keeps its room from expiring during a long evening. */
+    /** The big screen checks in every minute; a room it stops checking in on is deleted. */
     public function alive(Request $request, string $code): JsonResponse
     {
-        $room = Room::where('code', strtoupper($code))->first();
+        $room = Room::open($code);
 
         if (! $room || ! $room->checkHostToken((string) $request->input('host_token', ''))) {
-            return response()->json(['message' => 'forbidden'], 403);
+            return response()->json(['message' => 'forbidden'], $room ? 403 : 404);
         }
 
-        $room->forceFill(['last_active_at' => now()])->touch();
+        $room->forceFill(['last_active_at' => now()])->save();
 
         return response()->json(['ok' => true]);
     }
 
     /**
-     * Authorizes joining the room's presence channel. Only the holder of the
-     * host token may join as the host; everyone else joins as a player.
+     * Authorizes joining the room's presence channel. Only the holder of the host token may join
+     * as the host; everyone else joins as a player. The member id comes from the phone's secret,
+     * and the member info carries the phone's public key, so messages in the room can be
+     * encrypted end to end and nobody can speak for somebody else.
      */
     public function auth(Request $request): JsonResponse
     {
         $data = $request->validate([
             'socket_id' => ['required', 'string', 'regex:/^\d+\.\d+$/'],
             'channel_name' => ['required', 'string', 'regex:/^presence-room\.[A-Z]{4}$/'],
-            'uid' => ['required', 'string', 'regex:/^[a-z0-9]{6,24}$/'],
+            'sk' => ['required', 'string', self::SECRET],
             'name' => ['nullable', 'string', 'max:14'],
             'host_token' => ['nullable', 'string', 'max:64'],
+            'ek' => ['required', 'string', self::PUBKEY],  // key exchange (ECDH)
+            'vk' => ['nullable', 'string', self::PUBKEY],  // the big screen's signing key (ECDSA)
         ]);
 
         $code = substr($data['channel_name'], strlen('presence-room.'));
-        $room = Room::where('code', $code)->first();
+        $room = Room::open($code);
 
         if (! $room) {
             return response()->json(['message' => 'room_not_found'], 404);
         }
 
         $isHost = $room->checkHostToken($data['host_token'] ?? null);
+        $uid = $room->memberId($data['sk']);
+        $userId = ($isHost ? 'h-' : 'p-').$uid;
 
-        if (! $isHost && $room->isKicked($data['uid'])) {
+        if ($isHost && empty($data['vk'])) {
+            return response()->json(['message' => 'signing_key_required'], 422);
+        }
+        if (! $isHost && $room->isKicked($uid)) {
             return response()->json(['message' => 'kicked'], 403);
         }
         if (! $isHost && Profanity::contains((string) ($data['name'] ?? ''))) {
             return response()->json(['message' => 'bad_name'], 422);
         }
-        $room->forceFill(['last_active_at' => now()])->touch();
+        if (! $isHost) {
+            // a full room refuses new phones (someone already inside may always come back)
+            $members = Reverb::channelUsers($data['channel_name']);
+            if (is_array($members) && ! in_array($userId, $members, true) && count($members) >= Room::MAX_MEMBERS) {
+                return response()->json(['message' => 'room_full'], 409);
+            }
+        }
+        if ($isHost) {
+            $room->forceFill(['last_active_at' => now()])->save();
+        }
 
-        $member = [
-            'user_id' => ($isHost ? 'h-' : 'p-').$data['uid'],
-            'user_info' => [
-                'role' => $isHost ? 'host' : 'player',
-                'name' => Str::limit(trim((string) ($data['name'] ?? '')), 14, '') ?: 'لاعب',
-            ],
+        $info = [
+            'role' => $isHost ? 'host' : 'player',
+            'name' => Str::limit(trim((string) ($data['name'] ?? '')), 14, '') ?: 'لاعب',
+            'ek' => $data['ek'],
         ];
+        if ($isHost) {
+            $info['vk'] = $data['vk'];
+        }
 
-        return response()->json(Reverb::presenceAuth($data['socket_id'], $data['channel_name'], $member));
+        return response()->json(Reverb::presenceAuth($data['socket_id'], $data['channel_name'], [
+            'user_id' => $userId,
+            'user_info' => $info,
+        ]));
     }
 }

@@ -16,6 +16,9 @@ class DrawingController extends Controller
 
     private const MAX_POINTS = 12000;
 
+    /** a long evening of drawing games stays far below this */
+    private const MAX_PER_ROOM = 600;
+
     /** A phone uploads its drawing; the big screen then fetches it by id. */
     public function store(Request $request, string $code): JsonResponse
     {
@@ -24,7 +27,13 @@ class DrawingController extends Controller
             return response()->json(['message' => 'drawing_too_large'], 413);
         }
 
-        $room = Room::where('code', strtoupper($code))->firstOrFail();
+        $room = Room::open($code);
+        if (! $room) {
+            return response()->json(['message' => 'room_not_found'], 404);
+        }
+        if (Drawing::where('room_code', $room->code)->count() >= self::MAX_PER_ROOM) {
+            return response()->json(['message' => 'too_many_drawings'], 429);
+        }
         $strokes = $this->clean($request->input('strokes'));
 
         if ($strokes === []) {
@@ -41,7 +50,10 @@ class DrawingController extends Controller
 
     public function show(string $id): JsonResponse
     {
-        $drawing = Drawing::findOrFail($id);
+        $drawing = Drawing::find($id);
+        if (! $drawing || ! Room::open($drawing->room_code)) {
+            return response()->json(['message' => 'not_found'], 404);
+        }
 
         return response()->json(['strokes' => json_decode($drawing->strokes, true)]);
     }

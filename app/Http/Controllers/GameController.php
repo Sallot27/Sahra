@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\DrawPrompt;
 use App\Models\Question;
 use App\Models\Word;
+use App\Support\Asset;
 use App\Support\Reverb;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Cache;
@@ -23,6 +24,7 @@ class GameController extends Controller
                 'api' => '/api',
                 'edition' => config('sahra.edition'),
                 'hostCode' => config('sahra.host_codes') !== [],
+                'build' => Asset::build(),
                 'badWords' => ['any' => config('profanity.anywhere', []), 'whole' => config('profanity.whole', [])],
             ],
         ]);

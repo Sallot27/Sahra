@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#170f38">
 <meta name="robots" content="noindex">
 <title>صيانة دورية · سهرة</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lalezar&family=Baloo+Bhaijaan+2:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="/css/fonts.css">
 <style>
   *{box-sizing:border-box;margin:0}
   body{min-height:100vh;display:grid;place-items:center;padding:24px;font-family:"Baloo Bhaijaan 2",system-ui,sans-serif;color:#fff;

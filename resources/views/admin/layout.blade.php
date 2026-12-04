@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <title>لوحة سهرة</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lalezar&family=Baloo+Bhaijaan+2:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="/css/fonts.css">
 <style>
 :root{--night:#170f38;--night2:#21164f;--plum:#2e1f6b;--line:#3d2c86;--paper:#fff4dc;--ink:#1a1033;--sun:#ffcc33;--coral:#ff4f6d;--mint:#2ee6a6;--text:#f7f2ff;--muted:#a99bd9;
   --display:"Lalezar",system-ui,sans-serif;--body:"Baloo Bhaijaan 2",system-ui,Tahoma,sans-serif;color-scheme:dark}
