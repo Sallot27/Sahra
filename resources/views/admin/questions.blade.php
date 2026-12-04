@@ -36,5 +36,11 @@
   </table>
 </div>
 
-<div class="row">{{ $questions->links('pagination::simple-default') }}</div>
+@if ($questions->hasPages())
+<div class="row">
+  @if ($questions->previousPageUrl())<a class="btn" href="{{ $questions->previousPageUrl() }}">→ السابق</a>@endif
+  <span>صفحة {{ $questions->currentPage() }} من {{ $questions->lastPage() }}</span>
+  @if ($questions->nextPageUrl())<a class="btn" href="{{ $questions->nextPageUrl() }}">التالي ←</a>@endif
+</div>
+@endif
 @endsection

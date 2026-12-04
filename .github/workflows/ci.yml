@@ -16,6 +16,7 @@ jobs:
           extensions: pdo_sqlite, sqlite3, mbstring
           coverage: none
       - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: cp .env.example .env
       - run: php artisan test
 
   scripts:

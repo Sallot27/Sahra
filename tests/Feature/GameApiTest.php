@@ -27,9 +27,9 @@ class GameApiTest extends TestCase
 
     private function joinAs(string $code, string $sk, array $extra = [])
     {
-        return $this->postJson('/api/rooms/auth', [
+        return $this->postJson('/api/rooms/auth', $extra + [
             'socket_id' => '123.456', 'channel_name' => 'presence-room.'.$code, 'sk' => $sk, 'ek' => self::KEY,
-        ] + $extra);
+        ]);
     }
 
     private function secret(string $s): string
