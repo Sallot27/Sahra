@@ -949,18 +949,72 @@ B.push(K=>{
     const key=L?"L"+L:cat,c=list.length>1?list.filter(x=>x[0]!==HV.last[key]):list,x=c[Math.floor(Math.random()*c.length)];
     HV.last[key]=x[0];K.playSting("huroof_vo/"+x[0]);return x[1]}
   return{
-    id:"huroof",name:"حروف",emoji:"🔠",color:"#22a052",min:2,
+    id:"huroof",name:"حروف",emoji:"🔠",color:"#22a052",min:2,max:12,
     desc:"لوحة حروف مثل البرنامج المشهور: فريقين أو ثلاثة، تضغطون الجرس وتجاوبون، وتحت بعض الحروف جواهر 💎",
-    tags:["٢-٨ لاعبين","فرق","معلومات"],
-    rules:["تنقسمون فريقين (أو ثلاثة)، وكل لوحة تبدأ بالحرف اللي في النص","قبل كل سؤال يطلع مجاله: جغرافيا، دين، أحياء، فيزياء، رياضة…","يطلع السؤال للكل، وأول واحد يضغط الجرس 🔔 هو اللي يجاوب","إذا غلط، الفرصة للفريق الثاني، وإذا ما أحد عرف يجي سؤال ثاني بنفس الحرف","الجواب الصح ياخذ الحرف لفريقك (١٠ نقاط)، وتحت بعض الحروف جوهرة 💎 بـ ١٠٠ نقطة","اللي جاوب صح يختار الحرف الجاي","فريقين: الأخضر يربط يمين↔يسار والبرتقالي فوق↕تحت • ثلاث فرق: أول فريق يوصل أضلاع المثلث الثلاثة"],
+    tags:["٢-١٢ لاعب","فرق","بطولة","معلومات"],
+    rules:["تنقسمون فريقين (أو ثلاثة)، وكل لوحة تبدأ بالحرف اللي في النص","قبل كل سؤال يطلع مجاله: جغرافيا، دين، أحياء، فيزياء، رياضة…","يطلع السؤال للكل، وأول واحد يضغط الجرس 🔔 هو اللي يجاوب","إذا غلط، الفرصة للفريق الثاني، وإذا ما أحد عرف يجي سؤال ثاني بنفس الحرف","الجواب الصح ياخذ الحرف لفريقك (١٠ نقاط)، وتحت بعض الحروف جوهرة 💎 بـ ١٠٠ نقطة","اللي جاوب صح يختار الحرف الجاي","فريقين: الأخضر يربط يمين↔يسار والبرتقالي فوق↕تحت • ثلاث فرق: أول فريق يوصل أضلاع المثلث الثلاثة","🏆 عددكم كبير؟ «بطولة»: فرق من لاعبين، كل مباراة أفضل من ٣ لوحات، والفائز يتأهل لين النهائي، مع وقت تجهيز واستراحة بين المباريات"],
     winTitle:"بطل الحروف!",likeTitle:"",
-    timed:["hq","hans"],
-    options:[K.roundsOpt([1,2,3],1,"عدد اللوحات"),{key:"teams",label:"عدد الفرق",choices:[["2","فريقين"],["3","ثلاث فرق"]],def:"2"}],
-    teamN(){return K.opt("teams")==="3"&&H.order.length>=3?3:2},
-    start(){hvLoad();setTimeout(()=>hv("start"),700);const pl=shuffle([...H.order]),nt=K.opt("teams")==="3"&&pl.length>=3?3:2;
+    timed:["hq","hans","hcup","hrest"],
+    /* 🏆 the cup, for a big group: teams of two, knock-out matches of two teams, each match the best of
+       three boards; the winners go through until two teams play the final. Before each match a few
+       moments to get ready, and between matches a break (⏸ pauses everything at any time). */
+    options:[{key:"mode",label:"طريقة اللعب",choices:[["normal","لوحة للكل"],["cup","🏆 بطولة: فرق من ٢"]],def:"normal"},
+      K.roundsOpt([1,2,3],1,"عدد اللوحات"),{key:"teams",label:"عدد الفرق",choices:[["2","فريقين"],["3","ثلاث فرق"]],def:"2"},
+      {key:"prep",label:"وقت التجهيز قبل كل مباراة",choices:[["20","٢٠ ثانية"],["45","٤٥ ثانية"],["90","دقيقة ونص"]],def:"45"},
+      {key:"rest",label:"استراحة بين المباريات",choices:[["0","بدون"],["60","دقيقة"],["180","٣ دقايق"]],def:"60"}],
+    cupOn(){return K.opt("mode")==="cup"},
+    optLock(key){const cup=this.cupOn();
+      if(cup&&key==="r")return{v:3,msg:"كل مباراة أفضل من ٣ لوحات"};
+      if(cup&&key==="teams")return{v:"2",msg:"كل مباراة بين فريقين"};
+      if(!cup&&(key==="prep"||key==="rest"))return{v:key==="prep"?"45":"60",msg:"للبطولة بس"};
+      return null},
+    lobbyNote(){if(!this.cupOn())return"🏆 عددكم كبير؟ اختاروا «بطولة»: فرق من لاعبين، والفائز يتأهل لين النهائي.";
+      const n=Math.min(6,Math.floor(H.order.length/2));return n>=2?`🏆 بطولة: ${fmt(n)} فرق${H.order.length%2?" (فريق فيه ٣)":""} • خروج المغلوب • كل مباراة أفضل من ٣ لوحات`:"🏆 البطولة تحتاج ٤ لاعبين على الأقل"},
+    startErr(){return this.cupOn()&&H.order.length<4?"البطولة تحتاج ٤ لاعبين على الأقل (فريقين من لاعبين)":""},
+    teamN(){if(this.cupOn())return Math.max(2,Math.min(6,Math.floor(H.order.length/2)));return K.opt("teams")==="3"&&H.order.length>=3?3:2},
+    start(){hvLoad();setTimeout(()=>hv("start"),700);if(this.cupOn())return this.cupStart();const pl=shuffle([...H.order]),nt=K.opt("teams")==="3"&&pl.length>=3?3:2;
       const cols=K.teamColors(nt);applyCols(cols);
       const g=H.g={pl,nt,cols,team:K.teamsFor(nt,pl),rot:0,cap:[0,0,0],usedQ:[],boards:K.opt("r"),bn:0,wins:[0,0,0],tp:[0,0,0]};
       this.newBoard()},
+    // ---- the cup ----
+    cupStart(){const pl=shuffle([...H.order]),nt=this.teamN(),team=K.teamsFor(nt,pl),cols=K.teamColors(nt);
+      const teams=[...Array(nt).keys()].map(t=>({ids:pl.filter(id=>team[id]===t),col:cols[t]})).filter(t=>t.ids.length);
+      H.g={cup:{teams,list:shuffle(teams.map((_,i)=>i)),pairs:[],bye:null,mi:0,next:[],out:[],res:[],stage:"",champ:null},usedQ:[],pl:[],team:{},nt:2,cols:[],tp:[0,0,0],wins:[0,0,0]};
+      this.cupRound(false)},
+    // a new round of the bracket from the teams still in (an odd one out goes straight through)
+    cupRound(rest){const c=H.g.cup,L=c.list;c.pairs=[];c.bye=null;c.next=[];c.mi=0;
+      for(let i=0;i+1<L.length;i+=2)c.pairs.push([L[i],L[i+1]]);if(L.length%2)c.bye=L[L.length-1];
+      c.stage=L.length<=2?"النهائي":L.length<=4?"نصف النهائي":L.length<=8?"ربع النهائي":"الدور الأول";
+      this.cupMatch(rest)},
+    cupMatch(rest){const g=H.g,c=g.cup;c.cur=c.pairs[c.mi];
+      const r=+K.opt("rest")||0;if(rest&&r>0){H.ph="hrest";H.k++;setTimer(r);H.quip="☕ استراحة! اشربوا شي وارجعوا… ⏸ يوقف الوقت إذا تبون أكثر";sfx.pop();return}
+      H.ph="hcup";H.k++;setTimer(+K.opt("prep")||45);sfx.tada();H.quip=`${c.stage==="النهائي"?"🏆 النهائي!":"🔥 "+c.stage}: ${this.tName(c.cur[0])} ضد ${this.tName(c.cur[1])} • جهّزوا أنفسكم!`},
+    tName(i){const t=H.g.cup.teams[i];return t?`${t.col.e} ${t.ids.map(id=>nm(id)).join(" و")}`:""},
+    // the two teams of this match play an ordinary two-team game of حروف, best of three boards
+    cupPlay(){const g=H.g,c=g.cup,[a,b]=c.cur,A=c.teams[a],B=c.teams[b];
+      const here=t=>t.ids.some(id=>active().includes(id));
+      if(!here(A)||!here(B))return this.cupWin(here(A)?0:1,true);
+      g.pl=[...A.ids,...B.ids];g.team={};A.ids.forEach(id=>g.team[id]=0);B.ids.forEach(id=>g.team[id]=1);
+      g.cols=[A.col,B.col];applyCols(g.cols);g.nt=2;g.rot=0;g.cap=[0,0,0];g.boards=3;g.bn=0;g.wins=[0,0,0];g.tp=[0,0,0];
+      this.newBoard()},
+    // after a board in the cup: two board wins take the match (tied boards don't count; at most 5 boards, then points)
+    cupAfterBoard(){const g=H.g;if(g.wins[0]>=2||g.wins[1]>=2)return this.cupWin(g.wins[0]>=2?0:1);
+      if(g.bn>=5)return this.cupWin(g.tp[0]===g.tp[1]?Math.round(Math.random()):g.tp[0]>g.tp[1]?0:1);
+      if(g.bn>=3)H.quip="⚖️ لوحة فاصلة!";this.newBoard()},
+    cupWin(side,forfeit){const g=H.g,c=g.cup,[a,b]=c.cur,w=side===0?a:b,l=side===0?b:a;
+      c.res.push({a,b,w,f:!!forfeit,s:[g.wins[0],g.wins[1]]});c.next.push(w);c.out.push(l);c.mi++;
+      if(c.mi<c.pairs.length)return this.cupMatch(true);
+      c.list=[...c.next,...(c.bye!==null?[c.bye]:[])];
+      if(c.list.length>1)return this.cupRound(true);
+      c.champ=c.list[0];c.teams[c.champ].ids.forEach(id=>C.add(id,1000));
+      H.ph="hchamp";H.k++;setTimer(16);winMusic();confetti(260);sfx.applause();H.quip=`🏆 أبطال البطولة: ${this.tName(c.champ)}!`},
+    cupView(v){const c=H.g.cup;if(!c)return;v.cup={teams:c.teams.map(t=>({ids:t.ids,c:t.col.c,e:t.col.e,n:t.col.n})),cur:c.cur||null,out:c.out,stage:c.stage,champ:c.champ,bye:c.bye,
+      res:c.res.map(r=>[r.a,r.b,r.w])}},
+    cupHTML(){const c=H.g.cup,T=i=>{const t=c.teams[i];return`<div class="cup-t ${c.out.includes(i)?"out":""} ${c.champ===i?"champ":""}" style="--c:${t.col.c}"><b>${t.col.e} الفريق ${esc(t.col.n)}</b><div>${t.ids.map(id=>`<span>${C.avatar(id)}${esc(nm(id))}</span>`).join("")}</div></div>`};
+      const played=c.res.slice(-c.mi||0);
+      return`<div class="cup">${c.pairs.map((p,i)=>{const r=i<c.mi?c.res[c.res.length-c.mi+i]:null,now=i===c.mi&&H.ph!=="hchamp";
+        return`<div class="cup-m ${now?"now":""} ${r?"done":""}">${T(p[0])}<span class="cup-vs">${r?`${fmt(r.s[0])} - ${fmt(r.s[1])}`:"ضد"}</span>${T(p[1])}${now?`<small class="cup-tag">${H.ph==="hrest"?"☕ بعد الاستراحة":"🔥 المباراة الحين"}</small>`:r?`<small class="cup-tag">✓ تأهل ${esc(c.teams[r.w].col.n)}${r.f?" (انسحاب)":""}</small>`:""}</div>`}).join("")}
+        ${c.bye!==null?`<div class="cup-m bye">${T(c.bye)}<small class="cup-tag">⏭️ متأهل مباشرة</small></div>`:""}</div>`},
     newBoard(){const g=H.g,G=geo(g.nt);g.bn++;g.own=Array(G.n).fill(null);g.n=0;g.done=undefined;g.bp=[0,0,0];g.log=[];g.catN={};
       g.letters=g.nt===3?shuffle(Object.keys(BANK)):shuffle(Object.keys(BANK)).slice(0,G.n);
       g.gems=shuffle([...Array(G.n).keys()].filter(i=>i!==G.center)).slice(0,GEMS);g.gemFound=[];
@@ -1016,7 +1070,10 @@ B.push(K=>{
         if(now>H.end||g.forceSkip||!active().includes(g.buzzer)){g.forceSkip=false;this.miss()}}
       else if(H.ph==="hres"){if(now>H.end){if(g.done!==undefined)return this.finish(g.done);this.pickStep(g.winner)}}
       else if(H.ph==="hend"&&g.forceSkip){g.forceSkip=false;H.end=0}
-      else if(H.ph==="hend"){if(now>H.end){if(g.bn<g.boards)this.newBoard();else K.finishGame()}}},
+      else if(H.ph==="hend"){if(now>H.end){if(g.cup)this.cupAfterBoard();else if(g.bn<g.boards)this.newBoard();else K.finishGame()}}
+      else if(H.ph==="hrest"){if(now>H.end||g.forceSkip){g.forceSkip=false;H.ph="hcup";H.k++;setTimer(+K.opt("prep")||45);sfx.tada();H.quip=`جهّزوا: ${this.tName(g.cup.cur[0])} ضد ${this.tName(g.cup.cur[1])}`}}
+      else if(H.ph==="hcup"){if(now>H.end||g.forceSkip){g.forceSkip=false;this.cupPlay()}}
+      else if(H.ph==="hchamp"){if(now>H.end)K.finishGame()}},
     // wrong answer (or no answer): that team is out for this letter, the others get a chance
     miss(){const g=H.g;sfx.lie();setTimeout(()=>hv("wrong"),300);g.locked.push(g.team[g.buzzer]);
       const left=[...Array(g.nt).keys()].filter(t=>!g.locked.includes(t)&&this.members(t).length);
@@ -1042,18 +1099,21 @@ B.push(K=>{
       H.ph="hend";H.k++;setTimer(Math.max(t!==null&&t!==undefined?WIN_SONG+bd:0,Math.min(30,12+g.log.length*1.2)))},
     doneMap(){return null},
     after(){const b=document.getElementById("hxRand");if(b)b.onclick=()=>{H.g.forceSkip=true}},
-    view(v){const g=H.g;if(!g.letters)return;v.cols=g.cols;v.lab=this.labs();v.own=g.own;v.team=g.team;v.picker=g.picker;v.nt=g.nt;v.gems=g.gemFound;v.tp=g.tp;
+    view(v){const g=H.g;this.cupView(v);if(["hcup","hrest","hchamp"].includes(H.ph)){v.sc=H.sc;return}if(!g.letters)return;v.cols=g.cols;v.lab=this.labs();v.own=g.own;v.team=g.team;v.picker=g.picker;v.nt=g.nt;v.gems=g.gemFound;v.tp=g.tp;
       if(H.ph==="hcat"){v.cat=CATS[g.q.c];v.L=g.q.L;v.num=g.qTry===1?g.wasNum:0;v.cell=g.cell}
       if(H.ph==="hq"){v.q={L:g.q.L,q:g.q.q,c:CATS[g.q.c]};v.locked=g.locked;v.cell=g.cell}
       if(H.ph==="hans"){v.q={L:g.q.L,q:g.q.q};v.buzzer=g.buzzer;v.cell=g.cell}
       if(H.ph==="hres"){v.cell=g.cell;v.win=g.winner;v.gem=g.gemNow;v.ans=g.q.a}
       if(H.ph==="hswap")v.cell=g.cell;
       if(["hres","hend"].includes(H.ph))v.sc=H.sc},
-    pill(){const g=H.g;return`<span class="pill">${g.boards>1?`اللوحة ${fmt(g.bn)} من ${fmt(g.boards)} • `:""}${[...Array(g.nt).keys()].map(t=>`${TE[t]} ${fmt(g.tp[t])}`).join(" • ")}</span>`},
+    pill(){const g=H.g;if(g.cup&&(["hcup","hrest","hchamp"].includes(H.ph)||!g.letters))return`<span class="pill">🏆 ${esc(g.cup.stage||"البطولة")}</span>`;
+      return`<span class="pill">${g.cup?`🏆 ${esc(g.cup.stage)} • `:""}${g.cup?`${fmt(g.wins[0])} - ${fmt(g.wins[1])} • `:g.boards>1?`اللوحة ${fmt(g.bn)} من ${fmt(g.boards)} • `:""}${[...Array(g.nt).keys()].map(t=>`${TE[t]} ${fmt(g.tp[t])}`).join(" • ")}</span>`},
     boardHTML(sel,small,extra,party){const g=H.g;return hexBoard({nt:g.nt,own:g.own,lab:this.labs(),gems:g.gemFound},sel,(small?"sm ":"")+(extra||""),false,party)},
     teamsHTML(){const g=H.g,turn=H.ph==="hpick"&&g.picker?g.team[g.picker]:-1;
       return`<div class="hx-teams">${[...Array(g.nt).keys()].map(t=>`<div class="hx-team t${t} ${turn===t?"turn":""}" style="background:${TC[t]}"><b>${TE[t]} ${TEAM[t]} <span class="hx-pts">${fmt(g.tp[t])}</span></b><small>${goal(g.nt,t)}</small><div>${g.pl.filter(id=>g.team[id]===t).map(id=>`<span>${C.avatar(id)}${esc(nm(id))}</span>`).join("")}</div></div>`).join("")}</div>`},
     render(){const g=H.g;
+      if(H.ph==="hcup"||H.ph==="hrest")return C.head(H.quip)+`<div class="cup-top"><h2>🏆 بطولة الحروف • ${esc(g.cup.stage)}</h2><p class="note">${H.ph==="hrest"?"☕ استراحة قبل المباراة الجاية":"⏱️ وقت التجهيز: الفريقين يجهزون، والباقي يشجعون 📣"} • كل مباراة أفضل من ٣ لوحات</p></div>${this.cupHTML()}`;
+      if(H.ph==="hchamp"){const t=g.cup.teams[g.cup.champ];return`<div class="hx-flash" aria-hidden="true"></div><div class="cup-champ" style="--c:${t.col.c}"><div class="cup-cup">🏆</div><h2>أبطال البطولة!</h2><div class="cup-t champ" style="--c:${t.col.c}"><b>${t.col.e} الفريق ${esc(t.col.n)}</b><div>${t.ids.map(id=>`<span>${C.avatar(id)}${esc(nm(id))}</span>`).join("")}</div></div><p class="note" style="font-size:20px">+${fmt(1000)} نقطة لكل واحد منهم 🎉</p></div>${this.cupHTML()}`}
       if(H.ph==="hpick")return`<div class="spread">${K.sayHTML(H.quip)}</div><div class="hx-wrap">${this.teamsHTML()}${this.boardHTML()}</div><div class="row"><button class="btn ghost" id="hxRand">🎲 حرف عشوائي</button></div>`;
       if(H.ph==="hcat"){const c=CATS[g.q.c]||"",e=c.split(" ")[0],n=c.slice(e.length+1);
         return C.head(H.quip)+`<div class="hx-wrap">${this.boardHTML(g.cell,true)}<div class="hx-cat">${g.wasNum&&g.qTry===1?`<div class="hx-flip"><span class="hx-l hx-n">${fmt(g.wasNum)}</span><span class="hx-arrow">←</span><span class="hx-l hx-pop">${esc(g.q.L)}</span></div>`:`<span class="hx-l">${esc(g.q.L)}</span>`}<div class="hx-catcard"><i>${e}</i><b>${esc(n)}</b></div></div></div>`}
@@ -1072,6 +1132,14 @@ B.push(K=>{
         ${g.log.length?`<div class="hx-recap"><h3>الأسئلة اللي انجاوبت صح</h3><div class="hx-rlist">${g.log.map((x,i)=>`<div class="hx-r" style="--c:${TC[x.t]};--i:${i}"><span class="hx-rl">${esc(x.L)}</span><div><p>${esc(x.q)}</p><b>${esc(x.a)}${x.gem?" 💎":""}</b></div><small>${C.avatar(x.by)}${esc(nm(x.by))}</small></div>`).join("")}</div></div>`:""}`}
       return""},
     phone(v,{root,tline}){const me=K.me(),t=v.team?v.team[me]:undefined,nt=v.nt||2;C.fresh(v);applyCols(v.cols);
+      const cu=v.cup;
+      if(cu){const myT=cu.teams.findIndex(x=>x.ids.includes(me)),tn=i=>i>=0&&cu.teams[i]?`${cu.teams[i].e} ${cu.teams[i].ids.map(id=>C.pnm(v,id)).join(" و")}`:"";
+        const inMatch=cu.cur&&cu.cur.includes(myT),out=cu.out.includes(myT),mate=myT>=0?cu.teams[myT].ids.filter(id=>id!==me).map(id=>C.pnm(v,id)).join(" و"):"";
+        if(v.ph==="hchamp"){C.watch(root,v,cu.champ===myT?"🏆":"👏",cu.champ===myT?"أنتم الأبطال!":`الأبطال: ${tn(cu.champ)}`,cu.champ===myT?"+١٠٠٠ نقطة 🎉":"");return}
+        if(v.ph==="hcup"||v.ph==="hrest"){const op=inMatch?cu.cur.find(x=>x!==myT):-1;
+          if(inMatch){root.insertAdjacentHTML("beforeend",`<div class="xo-me" style="background:${cu.teams[myT].c}">🏆 ${esc(cu.stage)}</div>`);C.watch(root,v,v.ph==="hrest"?"☕":"🔥",v.ph==="hrest"?"استراحة… مباراتكم بعدها":"مباراتكم! جهّزوا أنفسكم",`أنت مع ${mate||"—"} ضد ${tn(op)}`);root.insertAdjacentHTML("beforeend",tline);return}
+          C.watch(root,v,out?"😅":v.ph==="hrest"?"☕":"👀",out?"خرجتوا من البطولة":myT>=0?"مباراتكم بعدين":"تفرّج",out?"شجّعوا الباقين 📣":`المباراة الحين: ${tn(cu.cur&&cu.cur[0])} ضد ${tn(cu.cur&&cu.cur[1])}`);return}
+        if(t===undefined){C.watch(root,v,out?"😅":"🍿",out?"خرجتوا من البطولة… شجّعوا 📣":"مباراة غيرك الحين",`${tn(cu.cur&&cu.cur[0])} ضد ${tn(cu.cur&&cu.cur[1])}`);return}}
       if(t===undefined){C.watch(root,v,"🍿","تفرّج هالمرة","");return}
       const pathTip=nt===2?`<div class="hx-path">${TE[0]} الأخضر يوصّل اليمين باليسار • ${TE[1]} البرتقالي يوصّل فوق بتحت</div>`:`<div class="hx-path">🔺 كل فريق لازم يوصّل أضلاع المثلث الثلاثة</div>`;
       const board=(pick)=>v.lab?`<div class="hx-phone">${hexBoard({nt,own:v.own,lab:v.lab,gems:v.gems},v.cell,"ph",pick)}${pathTip}</div>`:"";

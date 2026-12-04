@@ -44,4 +44,5 @@ async def main():
         bad += not ok; print(("✓ " if ok else "✗ ") + json.dumps(r, ensure_ascii=False), flush=True)
     sys.exit(1 if bad else 0)
 
-asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())

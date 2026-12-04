@@ -1126,3 +1126,24 @@ button:focus-visible,a:focus-visible,input:focus-visible,[tabindex]:focus-visibl
 .wf-last{text-align:center;font-weight:800;font-size:18px;border-radius:14px;padding:8px 12px;margin:4px 0}
 .wf-last.ok{background:rgba(46,230,166,.16);border:2px solid var(--mint)}
 .wf-last.no{background:rgba(255,79,109,.16);border:2px solid var(--coral)}
+
+/* حروف: the cup (bracket, ready time, break, champions) */
+.cup-top{text-align:center}.cup-top h2{font-size:40px;color:var(--sun)}
+.cup{display:flex;flex-wrap:wrap;gap:18px;justify-content:center;align-items:stretch}
+.cup-m{position:relative;display:flex;align-items:center;gap:14px;background:rgba(23,15,56,.72);border:3px solid var(--line);border-radius:24px;padding:16px 16px 26px;animation:rise .5s cubic-bezier(.2,1.35,.4,1) both}
+.cup-m.now{border-color:var(--sun);box-shadow:0 0 0 4px rgba(255,204,51,.25),0 0 40px rgba(255,204,51,.3);animation:rise .5s both,cupGlow 1.8s ease-in-out infinite}
+@keyframes cupGlow{50%{box-shadow:0 0 0 7px rgba(255,204,51,.18),0 0 60px rgba(255,204,51,.45)}}
+.cup-m.done{opacity:.8}
+.cup-m.bye{border-style:dashed}
+.cup-t{min-width:170px;background:linear-gradient(180deg,color-mix(in srgb,var(--c) 30%,transparent),transparent);border:3px solid var(--c);border-radius:18px;padding:10px 12px;text-align:center}
+.cup-t b{display:block;font-size:20px;color:var(--c);margin-bottom:6px}
+.cup-t>div{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.cup-t span{display:flex;flex-direction:column;align-items:center;gap:4px;font-weight:800;font-size:16px}
+.cup-t.out{opacity:.35;filter:grayscale(.8)}
+.cup-t.champ{box-shadow:0 0 0 5px rgba(255,204,51,.4),0 0 50px rgba(255,204,51,.45)}
+.cup-vs{font-family:var(--display);font-size:30px;color:var(--sun);min-width:64px;text-align:center}
+.cup-tag{position:absolute;bottom:-14px;inset-inline:0;margin:auto;width:max-content;background:var(--sun);color:var(--ink);font-weight:800;font-size:14px;border-radius:10px;padding:2px 12px}
+.cup-champ{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
+.cup-champ h2{font-size:64px;color:var(--sun);text-shadow:0 5px 0 var(--coral)}
+.cup-cup{font-size:120px;line-height:1;animation:emojiFloat 2.4s ease-in-out infinite;filter:drop-shadow(0 0 30px rgba(255,204,51,.6))}
+.cup-champ .cup-t{transform:scale(1.25);margin:18px 0}

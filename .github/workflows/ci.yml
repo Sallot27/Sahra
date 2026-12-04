@@ -47,6 +47,8 @@ jobs:
       - run: pip install playwright && python -m playwright install --with-deps chromium
       - name: security (encryption, signatures, pictures, room deletion)
         run: python tests/e2e/security.py
+      - name: حروف cup (teams of two, knock-out, final)
+        run: python tests/e2e/cup.py
       - name: every game plays (minified scripts)
         run: MIN=1 SMOKE_SECS=35 python tests/e2e/smoke.py
       - uses: actions/upload-artifact@v4
