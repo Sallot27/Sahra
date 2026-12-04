@@ -119,6 +119,13 @@ const sfx={
   drum:()=>{for(let i=0;i<10;i++)beep(110+i*6,.06,"triangle",.12,i*.05)},
   win:()=>{[523,523,523,659,784,659,784,1046].forEach((f,i)=>beep(f,.18,"square",.07,i*.13))},
 };
+// the living sky (sahra-art.js) reacts to what happens: sparkles for a right answer or a coin, a lift of
+// everything floating when someone joins or a new step starts, fireworks for the winner
+const ART=window.SAHRA_ART||{burst(){},pop(){},lift(){},cheer(){},mood(){}};
+{const hook=(k,fn)=>{const o=sfx[k];sfx[k]=(...a)=>{try{fn()}catch(e){}return o(...a)}};
+  hook("truth",()=>{ART.pop(innerWidth/2,innerHeight*.42,34);ART.burst(1)});hook("coin",()=>ART.pop(innerWidth/2,innerHeight*.4,12));
+  hook("join",()=>{ART.lift();ART.pop(innerWidth*(.2+Math.random()*.6),innerHeight*.75,16)});hook("go",()=>ART.lift());
+  hook("tada",()=>ART.burst(2));hook("applause",()=>ART.burst(3));hook("win",()=>ART.cheer());hook("submit",()=>ART.pop(innerWidth/2,innerHeight*.6,8))}
 let arVoice=null;
 function loadVoices(){try{const vs=speechSynthesis.getVoices();arVoice=vs.find(v=>/^ar/i.test(v.lang)&&/SA/i.test(v.lang))||vs.find(v=>/^ar/i.test(v.lang))||null}catch(e){}}
 try{loadVoices();speechSynthesis.onvoiceschanged=loadVoices}catch(e){}
@@ -270,6 +277,7 @@ function setVoiceOn(on){ST.vo=on;saveST();if(!on&&AUD.voice){try{AUD.voice.stop(
 // Called whenever the host screen enters a new phase.
 function onPhase(){
   const ph=H.ph,G=H.game;
+  ART.lift();ART.mood(G&&GAMES[G]&&ph!=="menu"?GAMES[G].color:null);if(ph==="end")ART.cheer();
   const GG=G?GAMES[G]:null,thinking=["lie","choose","draw","ask","vote","guess","pick"].includes(ph)||!!(GG&&(GG.timed||[]).includes(ph));
   if(ph==="reveal"||ph==="tally"||ph==="end")music(null);else music(ph==="menu"||ph==="lobby"?WAIT_BG:GAME_MUSIC[G]||(thinking?"music_thinking":"music_lobby"));
   if(ph==="menu"){playVO(AUD.welcomed?VO.menu:VO.welcome);AUD.welcomed=true}
@@ -287,7 +295,7 @@ function onPhase(){
 }
 
 const fx=$("fx"),fc=fx.getContext("2d");let parts=[],fxOn=false;
-function confetti(n=160){
+function confetti(n=160){if(n>=200)ART.cheer();else ART.burst(2);
   if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;
   fx.width=innerWidth;fx.height=innerHeight;
   for(let i=0;i<n;i++)parts.push({x:innerWidth/2+(Math.random()-.5)*200,y:innerHeight*.45,vx:(Math.random()-.5)*16,vy:-Math.random()*16-6,r:Math.random()*6+4,c:pick(COLORS),a:Math.random()*6,va:(Math.random()-.5)*.4,life:160});
@@ -1424,7 +1432,7 @@ function renderPlayer(){
     const Gl=GAMES[v.game];if(Gl&&Gl.phoneLive&&idx>=0)Gl.phoneLive(v);
     return;
   }
-  ME.lastKey=key;ME.padSend=null;ME.autoSend=null;
+  ME.lastKey=key;ME.padSend=null;ME.autoSend=null;ART.lift();ART.mood(v.game&&GAMES[v.game]&&v.ph!=="menu"?GAMES[v.game].color:null);if(v.ph==="end")ART.cheer();
   // a new step: start from the top of the page, and buzz once when it's waiting for you to do something
   setTimeout(()=>{if(ME.lastKey!==key)return;try{if(ME.topKey!==key){ME.topKey=key;scrollTo({top:0,behavior:"smooth"})}}catch(e){}
     const todo=root.querySelector('input[type="text"]:not([disabled]),textarea:not([disabled]),canvas#pad,.pbtn:not([disabled]),.sk-card:not([disabled]),[data-mt]:not([disabled]),.optbtn:not([disabled]),#hxBuzz:not([disabled])');

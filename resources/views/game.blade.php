@@ -24,6 +24,7 @@
 <link rel="preload" href="/fonts/lalezar-arabic-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/fonts.css?v={{ filemtime(public_path('css/fonts.css')) }}">
 <link rel="stylesheet" href="/css/sahra.css?v={{ filemtime(public_path('css/sahra.css')) }}">
+<link rel="stylesheet" href="/css/sahra-art.css?v={{ filemtime(public_path('css/sahra-art.css')) }}">
 </head>
 <body>
 <div class="stagebg"></div>
@@ -42,6 +43,7 @@ if (/[?&]bot=1(&|$)/.test(location.search)) {
 }
 </script>
 <script nonce="{{ Vite::cspNonce() }}">window.SAHRA = @json($config);</script>
+<script src="{{ \App\Support\Asset::js('sahra-art.js') }}"></script>
 <script src="/js/vendor/pusher-8.4.0.min.js"></script>
 <script src="/js/vendor/qrcode-1.4.4.js"></script>
 <script src="{{ \App\Support\Asset::js('shakli-data.js') }}"></script>
