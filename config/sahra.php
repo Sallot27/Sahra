@@ -22,4 +22,12 @@ return [
     | Email shown on the privacy page for questions and reports (optional).
     */
     'contact' => env('SAHRA_CONTACT_EMAIL'),
+
+    /*
+    | Scheduled maintenance: the whole site shows the maintenance page (on by default).
+    | Set SAHRA_MAINTENANCE=false to open it. SAHRA_BYPASS_KEY (optional) lets the owner in
+    | by opening /?key=THE_KEY once.
+    */
+    'maintenance' => filter_var(env('SAHRA_MAINTENANCE', true), FILTER_VALIDATE_BOOLEAN),
+    'bypass_key' => (string) env('SAHRA_BYPASS_KEY', ''),
 ];

@@ -20,6 +20,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // nosniff, frame and referrer protections, HTTPS-only once on https
         $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
 
+        // the whole site is closed for scheduled maintenance (SAHRA_MAINTENANCE=false opens it)
+        $middleware->prepend(\App\Http\Middleware\MaintenanceGate::class);
+
         $middleware->alias([
             'admin' => \App\Http\Middleware\EnsureAdmin::class,
         ]);
