@@ -5,6 +5,8 @@
 const B=window.SAHRA_BETA=window.SAHRA_BETA||[];
 
 /* ---------- shared bits ---------- */
+// the question and its options written out on the phone (not only the colour/shape/letter)
+function qCard(esc,qq){return qq&&qq.t?`<div class="pq qcard"><b>${esc(qq.t)}</b></div>`:""}
 function common(K){
   const {H,esc,clip,fmt,pick,setTimer,ringHTML,sayHTML,boardHTML,QUIP}=K;
   const L={k:null}; // phone-side state for the current step
@@ -1488,7 +1490,7 @@ B.push(K=>{
     doneMap(){const g=H.g;if(H.ph==="kq"&&g.kn)return{[g.kn]:g.ans?1:0};return null},
     view(v){const g=H.g;if(!g.st)return;v.cols=g.cols;v.teamOn=g.team;v.tm=g.tm;v.vib=K.opt("vib")!=="0";v.kn=g.kn;v.km=g.km;v.story=g.story;
       v.pos=g.pos;v.L=g.L;v.myM=null;
-      if(["kq","ksteal"].includes(H.ph)){v.gold=g.gold;v.wrongA=g.wrongA;v.lock=g.lock}
+      if(["kq","ksteal"].includes(H.ph)){v.gold=g.gold;v.wrongA=g.wrongA;v.lock=g.lock;v.qq={t:g.q.t,o:g.q.o}}
       if(H.ph==="kres"){v.res=g.res;v.cor=g.q.cor;v.corT=g.q.o[g.q.cor];v.thief=g.thief;v.gain=g.gain;v.ansA=g.ans?g.ans.a:null}},
     pill(){const g=H.g;return`<span class="pill">السؤال ${fmt(Math.max(1,g.qn))} من ${fmt(g.total)}</span>`},
     // where each mover stands this phase (the knocker waits in front of his door)
@@ -1528,11 +1530,12 @@ B.push(K=>{
       const head=`<div class="xo-me" style="background:${v.teamOn&&v.tm?TC[v.tm[me]]:K.col(me)}">${v.teamOn&&v.tm?`الفريق ${TEAM[v.tm[me]]} • `:""}🚪 ${fmt(Math.min(myPos,v.L))} من ${fmt(v.L)}</div>`;
       const vib=p=>{if(v.vib)try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
       const story=v.story?`<p class="ks-pstory">${esc(v.story)}</p>`:"";
-      const pad=(dis)=>`<div class="ik-pad">${OPT.map((o,i)=>`<button class="ik-pb" data-a="${i}" style="--o:${o.c}" ${dis===i?"disabled":""}><span>${o.s}</span></button>`).join("")}</div>`;
+      const qo=(v.qq&&v.qq.o)||[];
+      const pad=(dis)=>`${qCard(esc,v.qq)}<div class="ik-pad ${qo.length?"txt":""}">${OPT.map((o,i)=>`<button class="ik-pb" data-a="${i}" style="--o:${o.c}" ${dis===i?"disabled":""}><span>${o.s}</span>${qo[i]!=null?`<b>${esc(qo[i])}</b>`:""}</button>`).join("")}</div>`;
       const wire=()=>root.querySelectorAll(".ik-pb").forEach(b=>b.onclick=()=>{const a=+b.dataset.a;K.sendAct({k:v.k,a,t:Date.now()});vib(15);
-        root.querySelector(".ik-pad").outerHTML=`<div class="ik-chosen" style="--o:${OPT[a].c}"><span>${OPT[a].s}</span><p>تم! ننتظر الحارس…</p></div>`});
+        root.querySelector(".ik-pad").outerHTML=`<div class="ik-chosen" style="--o:${OPT[a].c}"><span>${OPT[a].s}</span>${qo[a]!=null?`<b>${esc(qo[a])}</b>`:""}<p>تم! ننتظر الحارس…</p></div>`});
       if(v.ph==="kq"){
-        if(v.kn===me){root.insertAdjacentHTML("beforeend",head+`${v.gold?`<p class="ik-goldtag">✨ باب ذهبي: خطوتين!</p>`:""}<h2 style="font-size:24px">أنت طرقت الباب! جاوب الحارس 👇</h2><p class="note center">ناظر السؤال على الشاشة واختار اللون</p>${tline}${pad()}`);wire();return}
+        if(v.kn===me){root.insertAdjacentHTML("beforeend",head+`${v.gold?`<p class="ik-goldtag">✨ باب ذهبي: خطوتين!</p>`:""}<h2 style="font-size:24px">أنت طرقت الباب! جاوب الحارس 👇</h2>${tline}${pad()}`);wire();return}
         root.insertAdjacentHTML("beforeend",head);C.watch(root,v,"🚪",`دور ${C.pnm(v,v.kn)}…`,"جهّز نفسك! إذا غلط، الفرصة لك تسرق الخطوة 👀");return}
       if(v.ph==="ksteal"){const mine=myM===v.km||(v.lock||[]).includes(me);
         if(mine){root.insertAdjacentHTML("beforeend",head);C.watch(root,v,"⏳",myM===v.km?"الفرصة للبقية…":"خلاص، جاوبت","");return}
@@ -1778,7 +1781,7 @@ B.push(K=>{
     view(v){const g=H.g;if(!g.pl)return;v.pl=g.pl;v.ch=g.ch;v.cur=g.cur;v.cname=g.cname;v.surv=g.surv;
       if(H.ph==="ccash"){v.cb={};g.pl.forEach(id=>{const q=this.cbQ(id);v.cb[id]={n:g.cbq[id].n,t:q.t,o:q.o}});v.cash=g.cash}
       if(H.ph==="cpick")v.offers=g.offers;
-      if(H.ph==="cq"){v.o=g.q.o}
+      if(H.ph==="cq"){v.o=g.q.o;v.ft=g.q.t}
       if(["fteam","fchase","fpush"].includes(H.ph)){const q=H.ph==="fpush"?g.pq:g.fq;v.fq=g.qi;v.o=q.o;v.ft=q.t}
       if(H.ph==="cqr"){v.res=g.res;v.meOk=g.meOk}if(H.ph==="cend")v.teamWon=g.teamWon},
     pill(){const g=H.g;return`<span class="pill">💰 الصندوق ${fmt(g.bank||0)}${g.surv&&g.surv.length?` • ناجين ${fmt(g.surv.length)}`:""}</span>`},
@@ -1807,14 +1810,15 @@ B.push(K=>{
       box.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{K.sendAct({k:v.k,c:+b.dataset.c,cn:q.n});box.querySelectorAll("[data-c]").forEach(x=>x.disabled=true)})},
     phoneLive(v){if(v.ph!=="ccash")return;const me=K.me(),q=v.cb&&v.cb[me],box=document.getElementById("chCB");if(q&&box&&String(q.n)!==box.dataset.n)this.cbDraw(v)},
     phone(v,{root,tline}){const me=K.me();C.fresh(v);const isCh=v.ch===me,surv=(v.surv||[]).includes(me);
-      const btn3=(field,extra)=>`<div class="ch-pad">${OPT3.map((o,i)=>`<button class="ik-pb" data-a="${i}" style="--o:${o.c}"><span>${o.s}</span>${extra?`<small>${esc(extra[i]||"")}</small>`:""}</button>`).join("")}</div>`;
+      // the question and the three answers written out (not only أ ب ج)
+      const btn3=()=>`${qCard(esc,{t:v.ft})}<div class="ch-pad ${v.o?"txt":""}">${OPT3.map((o,i)=>`<button class="ik-pb" data-a="${i}" style="--o:${o.c}"><span>${o.s}</span>${v.o&&v.o[i]!=null?`<b>${esc(v.o[i])}</b>`:""}</button>`).join("")}</div>`;
       const wire=(mk)=>root.querySelectorAll(".ch-pad .ik-pb").forEach(b=>b.onclick=()=>{K.sendAct(mk(+b.dataset.a));root.querySelectorAll(".ch-pad .ik-pb").forEach(x=>x.disabled=true);b.classList.add("sel")});
       if(v.ph==="ccash"){const q=v.cb&&v.cb[me];if(!q){C.watch(root,v,isCh?"🦹":"👀",isCh?"أنت المطارد! استنى دورك 😈":"تفرّج","");return}
         root.insertAdjacentHTML("beforeend",`${tline}<div id="chCB"></div>`);this.cbDraw(v);return}
       if(v.ph==="cpick"&&v.cur===me){root.insertAdjacentHTML("beforeend",`<h2 style="font-size:24px">اختار عرضك ضد ${esc(v.cname)} 🪜</h2><div class="col">
           <button class="pbtn" data-of="hi">⬆️ الأعلى: ${fmt(v.offers.hi)} (خطوتين قدّامه)</button><button class="pbtn" data-of="mid">➡️ رصيدك: ${fmt(v.offers.mid)} (٣ خطوات)</button><button class="pbtn" data-of="lo">⬇️ الأدنى: ${fmt(v.offers.lo)} (٤ خطوات)</button></div>`);
         root.querySelectorAll("[data-of]").forEach(b=>b.onclick=()=>{K.sendAct({k:v.k,offer:b.dataset.of});root.querySelectorAll("[data-of]").forEach(x=>x.disabled=true)});return}
-      if(v.ph==="cq"&&(v.cur===me||isCh)){root.insertAdjacentHTML("beforeend",`<p class="note center">${isCh?"🦹 جاوب بالسر يا المطارد":"ناظر السؤال على الشاشة واختار"}</p>${tline}${btn3()}`);wire(a=>({k:v.k,a}));return}
+      if(v.ph==="cq"&&(v.cur===me||isCh)){root.insertAdjacentHTML("beforeend",`<p class="note center">${isCh?"🦹 جاوب بالسر يا المطارد":"اختار جوابك 👇"}</p>${tline}${btn3()}`);wire(a=>({k:v.k,a}));return}
       if((v.ph==="fteam"||v.ph==="fpush")&&surv){root.insertAdjacentHTML("beforeend",`<h2 style="font-size:22px">✋ أسرع واحد يجاوب!</h2>${tline}${btn3()}`);wire(a=>({k:v.k,a,fq:v.fq}));return}
       if(v.ph==="fchase"&&isCh){root.insertAdjacentHTML("beforeend",`<h2 style="font-size:22px">🦹 طاردهم!</h2>${tline}${btn3()}`);wire(a=>({k:v.k,a,fq:v.fq}));return}
       C.watch(root,v,isCh?"🦹":v.ph==="cend"?(v.teamWon?"🎉":"😱"):"👀","ناظر الشاشة الكبيرة!","");},
@@ -1896,6 +1900,7 @@ B.push(K=>{
       if(H.ph==="tpick"){v.subs=g.subs;v.used=g.used}
       if(["tq","tcopy","tsteal","tgrad"].includes(H.ph)){v.removed=g.removed;v.copies=H.ph==="tq"&&g.copies?g.copies:null;v.help=g.help[g.cur];v.locked=g.locked}
       if(H.ph==="tq"&&g.copies)v.copyQ=g.q.o;
+      if(["tq","tcopy","tsteal","tgrad"].includes(H.ph)&&g.q)v.qq={t:g.q.t,o:g.q.o};
       if(H.ph==="tcopy"){v.copyQ=g.q.o}
       if(H.ph==="tretry")v.help=g.help[g.cur];
       if(H.ph==="tres"){v.who=g.who;v.corT=g.q.o[g.q.cor]}if(H.ph==="tgres"){v.gres=g.gres;v.corT=g.q.o[g.q.cor]}},
@@ -1916,12 +1921,13 @@ B.push(K=>{
       return""},
     dyn(){const g=H.g;if(H.ph==="tgrad")return K.troupe(active(),new Set(Object.keys(g.gans)));return""},
     phone(v,{root,tline}){const me=K.me();C.fresh(v);
-      const pad=(field,removed,extra)=>`<div class="ik-pad">${OPT.map((o,i)=>`<button class="ik-pb" data-a="${i}" style="--o:${o.c}" ${removed&&removed.includes(i)?"disabled":""}><span>${o.s}</span></button>`).join("")}</div>${extra||""}`;
+      const qo=(v.qq&&v.qq.o)||[];
+      const pad=(field,removed,extra)=>`${qCard(esc,v.qq)}<div class="ik-pad ${qo.length?"txt":""}">${OPT.map((o,i)=>`<button class="ik-pb" data-a="${i}" style="--o:${o.c}" ${removed&&removed.includes(i)?"disabled":""}><span>${o.s}</span>${qo[i]!=null?`<b>${esc(qo[i])}</b>`:""}</button>`).join("")}</div>${extra||""}`;
       const wire=mk=>root.querySelectorAll(".ik-pb").forEach(b=>b.onclick=()=>{K.sendAct(mk(+b.dataset.a));root.querySelectorAll(".ik-pb").forEach(x=>x.disabled=true);b.classList.add("sel")});
       if(v.ph==="tpick"&&v.cur===me){root.insertAdjacentHTML("beforeend",`<h2 style="font-size:22px">اختار مادة وقيمة 👇</h2><div class="tb-pick">${v.subs.map(s=>`<div class="tb-prow"><span>${SUB[s].e} ${SUB[s].n}</span>${[0,1,2].map(i=>`<button class="pbtn" data-cell="${s}:${i}" ${v.used[s+":"+i]?"disabled":""}>${fmt(VAL[i])}</button>`).join("")}</div>`).join("")}</div>`);
         root.querySelectorAll("[data-cell]").forEach(b=>b.onclick=()=>{K.sendAct({k:v.k,cell:b.dataset.cell});root.querySelectorAll("[data-cell]").forEach(x=>x.disabled=true)});return}
       if(v.ph==="tq"&&v.cur===me){const h=v.help||{};
-        root.insertAdjacentHTML("beforeend",`<p class="note center">ناظر السؤال على الشاشة واختار</p>${tline}${pad("a",v.removed)}
+        root.insertAdjacentHTML("beforeend",`${tline}${pad("a",v.removed)}
           ${v.copies?`<p class="note center">✏️ زملاؤك: ${[0,1,2,3].map(i=>{const n=Object.values(v.copies).filter(x=>x===i).length;return n?`${OPT[i].s}×${fmt(n)}`:""}).join(" ")}</p>`:""}
           <div class="tb-help">${h.look&&!(v.removed||[]).length?`<button class="btn ghost" data-h="look">📖 نظرة في الكتاب</button>`:""}${h.copy&&!v.copies?`<button class="btn ghost" data-h="copy">✏️ أغش من زملائي</button>`:""}</div>`);
         wire(a=>({k:v.k,a}));root.querySelectorAll("[data-h]").forEach(b=>b.onclick=()=>{K.sendAct({k:v.k,help:b.dataset.h});b.disabled=true});return}
@@ -1977,7 +1983,7 @@ B.push(K=>{
     reveal(letter){const g=H.g;let n=0;[...g.ph].forEach((ch,i)=>{if(isL(ch)&&!g.shown[i]&&base(ch)===letter){g.shown[i]=true;n++}});g.said.push(letter);return n},
     solved(){return H.g.shown.every(Boolean)},
     check(t){const g=H.g,a=x=>norm(String(x||"")).replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/\s+/g," ").trim();return a(t)===a(g.ph)},
-    nextRound(){const g=H.g;g.ri++;if(g.ri>=g.plan.length)return this.finalStart();this.phrase();g.kind=g.plan[g.ri];
+    nextRound(){const g=H.g;g.ri++;g.lastR=null;if(g.ri>=g.plan.length)return this.finalStart();this.phrase();g.kind=g.plan[g.ri];
       if(g.kind==="speed"){g.lock=[];g.nextAt=Date.now()+2500;H.ph="wspeed";H.k++;setTimer(60);sfx.tada();H.quip="⚡ جولة سريعة! الحروف تنكشف لحالها… اضغط الجرس إذا عرفتها"}
       else{H.quip=g.kind==="norm2"?"🎡 جولة عادية والمبالغ دبل! 💰💰":"🎡 جولة عادية! لفّوا العجلة";this.turnNext(true)}},
     // whose turn: movers in order; in teams the members of the team take turns
@@ -1997,8 +2003,8 @@ B.push(K=>{
       if(s==="free"){g.free[g.curM]=(g.free[g.curM]||0)+1;sfx.coin();H.quip="🃏 دور إضافي! خلّه عندك… والحين لفّ مرة ثانية";H.ph="wact";H.k++;setTimer(15);return}
       g.val=s*(g.kind==="norm2"?2:1);H.ph="wlet";H.k++;setTimer(15);H.quip=`${fmt(g.val)} لكل حرف! اختار حرف 🔤`},
     letterRes(L,price){const g=H.g;
-      if(g.said.includes(L)){sfx.lie();return this.lose(`حرف «${L}» انقال قبل!`)}
-      const n=this.reveal(L);g.lastL=L;g.lastN=n;
+      if(g.said.includes(L)){sfx.lie();g.lastR={L,n:-1,by:g.cur};return this.lose(`حرف «${L}» انقال قبل!`)}
+      const n=this.reveal(L);g.lastL=L;g.lastN=n;g.lastR={L,n,by:g.cur};
       if(n){if(price)g.rb[g.curM]+=g.val*n;sfx.coin();H.quip=`فيه ${fmt(n)} «${L}»!${price?` +${fmt(g.val*n)}`:""}`;if(this.solved())return this.roundWin(g.curM,g.cur);H.ph="wact";H.k++;setTimer(15)}
       else{sfx.lie();this.lose(`ما فيه «${L}» 😬`)}},
     roundWin(m,id,bonus){const g=H.g;const amt=Math.max(g.rb[m]||0,bonus||0,g.kind==="speed"?1000:500);g.tot[m]+=amt;g.won={m,id,amt};g.shown=g.shown.map(()=>true);
@@ -2035,7 +2041,7 @@ B.push(K=>{
         if(now>H.end||g.forceSkip){g.forceSkip=false;g.fwin=false;g.shown=g.shown.map(()=>true);H.ph="wfres";H.k++;setTimer(8);sfx.lie();H.quip=`ما لحق! العبارة: «${g.ph}»`}}
       else if(H.ph==="wfres"){if(now>H.end)K.finishGame()}},
     doneMap(){return null},
-    view(v){const g=H.g;if(!g.ph)return;v.cat=g.cat;v.tiles=[...g.ph].map((ch,i)=>ch===" "?" ":g.shown[i]?ch:"");v.said=g.said;v.cur=g.cur;v.curM=g.curM;v.kind=g.kind;v.cols=g.cols;v.tm=g.tm;v.nt=g.nt;
+    view(v){const g=H.g;if(!g.ph)return;v.cat=g.cat;v.tiles=[...g.ph].map((ch,i)=>ch===" "?" ":g.shown[i]?ch:"");v.said=g.said;v.cur=g.cur;v.curM=g.curM;v.kind=g.kind;v.cols=g.cols;v.tm=g.tm;v.nt=g.nt;v.lastR=g.lastR||null;
       v.rb=g.curM?g.rb[g.curM]:0;v.free=g.curM?g.free[g.curM]||0:0;if(H.ph==="wspeed")v.lock=g.lock},
     pill(){const g=H.g;return`<span class="pill">${g.kind==="final"?"🏆 النهائية":`الجولة ${fmt(g.ri+1)} من ${fmt(g.plan.length)} ${g.kind==="speed"?"⚡":"🎡"}`}</span>`},
     boardHTML(){const g=H.g;const words=g.ph.split(" ");let k=0;
@@ -2057,7 +2063,9 @@ B.push(K=>{
       requestAnimationFrame(()=>requestAnimationFrame(()=>{el.style.transition="transform 4.1s cubic-bezier(.15,.85,.25,1)";el.style.transform=`rotate(${g.ang}deg)`}))},
     phoneLive(v){const b=document.querySelector(".wf-pboard");if(!b||!v.tiles)return;const h=v.tiles.map(t=>t===" "?`<i class="sp"></i>`:`<b>${esc(t)}</b>`).join("");if(b.dataset.h!==h){b.dataset.h=h;b.innerHTML=h}},
     phone(v,{root,tline}){const me=K.me();C.fresh(v);applyCols(v.cols);
-      const mini=`<div class="wf-pboard">${v.tiles.map(t=>t===" "?`<i class="sp"></i>`:`<b>${esc(t)}</b>`).join("")}</div><p class="note center">${esc(v.cat||"")}</p>`;
+      // the last letter and whether it was there, so everyone (above all the one who picked it) sees right or wrong
+      const lr=v.lastR,lastLine=lr&&lr.L?`<p class="wf-last ${lr.n>0?"ok":"no"}">${lr.n>0?`✅ «${esc(lr.L)}» موجود ${fmt(lr.n)} مرة`:lr.n<0?`❌ «${esc(lr.L)}» انقال قبل`:`❌ ما فيه «${esc(lr.L)}»`}${lr.by===me?" (حرفك)":` • ${esc(C.pnm(v,lr.by))}`}</p>`:"";
+      const mini=lastLine+`<div class="wf-pboard">${v.tiles.map(t=>t===" "?`<i class="sp"></i>`:`<b>${esc(t)}</b>`).join("")}</div><p class="note center">${esc(v.cat||"")}</p>`;
       const keys=(list,vow)=>`<div class="wf-keys">${list.map(L=>`<button class="wf-k ${vow?"v":""}" data-L="${L}" ${(v.said||[]).includes(L)?"disabled":""}>${L}</button>`).join("")}</div>`;
       const solveForm=()=>{root.insertAdjacentHTML("beforeend",`${tline}<div id="wfS"></div>`);C.textForm(document.getElementById("wfS"),{ph:"اكتب العبارة كاملة…",max:60,btn:"💡 حل",onSend:t=>{K.sendAct({k:v.k,s:t});document.getElementById("wfS").innerHTML=`<p class="big">🤞…</p>`}})};
       if(v.cur===me){
@@ -2069,11 +2077,11 @@ B.push(K=>{
           sp.onpointerdown=e=>{y0=e.clientY;t0=Date.now()};sp.onpointerup=e=>{if(y0===null)return;const d=Math.max(0,e.clientY-y0);go(Math.min(1,d/250+.2));y0=null};
           document.getElementById("wfBuy").onclick=()=>K.sendAct({k:v.k,do:"buy"});document.getElementById("wfSol").onclick=()=>K.sendAct({k:v.k,do:"solve"});return}
         if(v.ph==="wlet"||v.ph==="wbuy"){root.insertAdjacentHTML("beforeend",mini+`<h2 style="font-size:22px">${v.ph==="wbuy"?"🛒 اختار حرف علة":"🔤 اختار حرف"}</h2>${tline}${keys(v.ph==="wbuy"?VOW:CONS,v.ph==="wbuy")}`);
-          root.querySelectorAll("[data-L]").forEach(b=>b.onclick=()=>{K.sendAct({k:v.k,L:b.dataset.L});root.querySelectorAll("[data-L]").forEach(x=>x.disabled=true)});return}
+          root.querySelectorAll("[data-L]").forEach(b=>b.onclick=()=>{K.sendAct({k:v.k,L:b.getAttribute("data-L")});root.querySelectorAll("[data-L]").forEach(x=>x.disabled=true)});return}
         if(v.ph==="wsol"||v.ph==="wbuzz"||v.ph==="wfsol"){root.insertAdjacentHTML("beforeend",mini);solveForm();return}
         if(v.ph==="wfpick"){root.insertAdjacentHTML("beforeend",mini+`<h2 style="font-size:20px">اختار ٣ حروف وحرف علة (و أو ي)</h2>${tline}<p class="center" id="wfSel" style="font-size:26px;font-weight:800">—</p>${keys(CONS.filter(L=>!["ل","م","ن"].includes(L)))}${keys(["و","ي"],true)}<button class="btn coral wide" id="wfGo" disabled>تأكيد ✅</button>`);
           const sel=[];let vw=null;const up=()=>{document.getElementById("wfSel").textContent=[...sel,vw].filter(Boolean).join(" • ")||"—";document.getElementById("wfGo").disabled=!(sel.length===3&&vw)};
-          root.querySelectorAll(".wf-k").forEach(b=>b.onclick=()=>{const L=b.dataset.L;if(b.classList.contains("v")){vw=L;root.querySelectorAll(".wf-k.v").forEach(x=>x.classList.toggle("on",x===b))}else{const i=sel.indexOf(L);if(i>=0)sel.splice(i,1);else if(sel.length<3)sel.push(L);b.classList.toggle("on",sel.includes(L))}up()});
+          root.querySelectorAll(".wf-k").forEach(b=>b.onclick=()=>{const L=b.getAttribute("data-L");if(b.classList.contains("v")){vw=L;root.querySelectorAll(".wf-k.v").forEach(x=>x.classList.toggle("on",x===b))}else{const i=sel.indexOf(L);if(i>=0)sel.splice(i,1);else if(sel.length<3)sel.push(L);b.classList.toggle("on",sel.includes(L))}up()});
           document.getElementById("wfGo").onclick=e=>{K.sendAct({k:v.k,fl:[...sel,vw]});e.target.disabled=true};return}}
       if(v.ph==="wspeed"&&!(v.lock||[]).includes(me)){root.insertAdjacentHTML("beforeend",mini+`<button class="hx-buzz" id="wfBz" style="--c:#ff5a6e">🔔<b>أعرفها!</b></button>`);document.getElementById("wfBz").onclick=e=>{K.sendAct({k:v.k,buzz:1});e.target.disabled=true};return}
       root.insertAdjacentHTML("beforeend",mini);C.watch(root,v,v.ph==="wspin"?"🎡":"👀",v.cur?`دور ${C.pnm(v,v.cur)}`:"ناظر الشاشة","");},

@@ -688,7 +688,7 @@ function fitStage(){const w=innerWidth,h=innerHeight,portrait=h>w*1.05;
   const r=document.documentElement.style;r.setProperty("--sh",h/z+"px");r.setProperty("--sw",w/z+"px");
   document.body.classList.toggle("portrait",portrait);document.body.classList.add("bigscreen")}
 function startHost(snap){
-  role="host";if(CFG.debug){window.__H=H;window.__G=GAMES;window.__A=AUD}monIdle();
+  role="host";if(CFG.debug){window.__H=H;window.__G=GAMES;window.__A=AUD;window.__P=()=>peers().map(p=>({id:p.peer,act:P(p).act}))}monIdle();
   fitStage();addEventListener("resize",()=>{fitStage();if(H.ph==="menu"&&H.wheel.dark&&H.wheel.sel)spotOn(H.wheel.sel,0)});
   if(snap&&snap.H){Object.assign(H,snap.H,{lastView:"",lastKey:""});H.k++; // new step number: stale phone actions are ignored
     if(H.ph==="topic"){const G=GAMES[H.game],t=H.g.topic;H.g.afterTopic=G&&G.afterTopic?()=>G.afterTopic(t):null;if(!H.g.afterTopic)goMenu()}

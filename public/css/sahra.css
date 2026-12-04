@@ -1112,3 +1112,17 @@ button:focus-visible,a:focus-visible,input:focus-visible,[tabindex]:focus-visibl
 @keyframes sheetUp{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* answers written out on the phone: shape/letter + the answer text, one wide button per answer */
+.qcard{text-align:center;font-size:19px;line-height:1.55;margin-top:6px}
+.qcard b{color:var(--ink)}
+.ik-pad.txt,.ch-pad.txt{grid-template-columns:1fr;gap:10px}
+.ik-pad.txt .ik-pb,.ch-pad.txt .ik-pb{aspect-ratio:auto;min-height:64px;display:flex;align-items:center;gap:12px;padding:10px 16px;text-align:start;border-radius:18px}
+.ik-pad.txt .ik-pb span,.ch-pad.txt .ik-pb span{font-size:30px;flex:none;width:40px;text-align:center}
+.ik-pad.txt .ik-pb b,.ch-pad.txt .ik-pb b{font-family:var(--body);font-weight:800;font-size:19px;color:#1a1033;line-height:1.35}
+.ik-pad.txt .ik-pb:disabled{opacity:.35}
+.ik-pb.sel{outline:4px solid #fff;outline-offset:2px}
+.ik-chosen b{display:block;font-size:20px;margin-top:4px}
+.wf-last{text-align:center;font-weight:800;font-size:18px;border-radius:14px;padding:8px 12px;margin:4px 0}
+.wf-last.ok{background:rgba(46,230,166,.16);border:2px solid var(--mint)}
+.wf-last.no{background:rgba(255,79,109,.16);border:2px solid var(--coral)}
