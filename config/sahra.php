@@ -27,10 +27,11 @@ return [
     'contact' => env('SAHRA_CONTACT_EMAIL'),
 
     /*
-    | Scheduled maintenance: the whole site shows the maintenance page (on by default).
-    | Set SAHRA_MAINTENANCE=false to open it. SAHRA_BYPASS_KEY (optional) lets the owner in
-    | by opening /?key=THE_KEY once.
+    | Scheduled maintenance.
+    | Production is locked here in the code, by its address: no environment variable, key or cookie opens it.
+    | To open production again, remove its address from this list (a code change, on the owner's word).
+    | Any other environment (staging) is open unless SAHRA_MAINTENANCE=true.
     */
-    'maintenance' => filter_var(env('SAHRA_MAINTENANCE', true), FILTER_VALIDATE_BOOLEAN),
-    'bypass_key' => (string) env('SAHRA_BYPASS_KEY', ''),
+    'locked_hosts' => ['sahra-production'],
+    'maintenance' => filter_var(env('SAHRA_MAINTENANCE', false), FILTER_VALIDATE_BOOLEAN),
 ];

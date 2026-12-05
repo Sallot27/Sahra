@@ -241,4 +241,21 @@ class GameApiTest extends TestCase
         config(['sahra.bots' => true]);
         $this->get('/')->assertOk()->assertSee('"bots":true', false);
     }
+
+    public function test_production_is_locked_whatever_the_variables_say(): void
+    {
+        config(['sahra.maintenance' => false]);
+        $prod = 'https://sahra-production-5pbfil.laravel.cloud';
+
+        $this->get($prod.'/')->assertStatus(503)->assertSee('صيانة');
+        $this->get($prod.'/?key=anything')->assertStatus(503);
+        $this->getJson($prod.'/api/status')->assertStatus(503);
+        $this->postJson($prod.'/api/rooms')->assertStatus(503);
+        $this->get($prod.'/up')->assertOk();
+
+        // the test environment stays open
+        $this->get('https://sahra-staging-abc123.laravel.cloud/')->assertOk();
+        config(['sahra.maintenance' => true]);
+        $this->get('https://sahra-staging-abc123.laravel.cloud/')->assertStatus(503);
+    }
 }
