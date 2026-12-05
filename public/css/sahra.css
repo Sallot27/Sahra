@@ -1147,3 +1147,4 @@ button:focus-visible,a:focus-visible,input:focus-visible,[tabindex]:focus-visibl
 .cup-champ h2{font-size:64px;color:var(--sun);text-shadow:0 5px 0 var(--coral)}
 .cup-cup{font-size:120px;line-height:1;animation:emojiFloat 2.4s ease-in-out infinite;filter:drop-shadow(0 0 30px rgba(255,204,51,.6))}
 .cup-champ .cup-t{transform:scale(1.25);margin:18px 0}
+.wf-what{text-align:center;font-weight:800;font-size:16px;background:rgba(255,204,51,.12);border:2px dashed rgba(255,204,51,.45);border-radius:14px;padding:8px 12px;margin:4px 0}

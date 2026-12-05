@@ -2110,7 +2110,8 @@ B.push(K=>{
       else if(H.ph==="wfres"){if(now>H.end)K.finishGame()}},
     doneMap(){return null},
     view(v){const g=H.g;if(!g.ph)return;v.cat=g.cat;v.tiles=[...g.ph].map((ch,i)=>ch===" "?" ":g.shown[i]?ch:"");v.said=g.said;v.cur=g.cur;v.curM=g.curM;v.kind=g.kind;v.cols=g.cols;v.tm=g.tm;v.nt=g.nt;v.lastR=g.lastR||null;
-      v.rb=g.curM?g.rb[g.curM]:0;v.free=g.curM?g.free[g.curM]||0:0;if(H.ph==="wspeed")v.lock=g.lock},
+      v.rb=g.curM?g.rb[g.curM]:0;v.free=g.curM?g.free[g.curM]||0:0;if(H.ph==="wspeed")v.lock=g.lock;
+      if(H.ph==="wround"&&g.won)v.won={id:g.won.id,amt:g.won.amt,ph:g.ph};if(["wround","wfres"].includes(H.ph))v.sc=H.sc;if(H.ph==="wfres")v.fwin=!!g.fwin},
     pill(){const g=H.g;return`<span class="pill">${g.kind==="final"?"🏆 النهائية":`الجولة ${fmt(g.ri+1)} من ${fmt(g.plan.length)} ${g.kind==="speed"?"⚡":"🎡"}`}</span>`},
     boardHTML(){const g=H.g;const words=g.ph.split(" ");let k=0;
       return`<div class="wf-board">${words.map(w=>{const html=`<div class="wf-word">${[...w].map(ch=>{const i=k++;return`<span class="wf-t ${g.shown[i]?"on":""}">${g.shown[i]?esc(ch):""}</span>`}).join("")}</div>`;k++;return html}).join("")}</div><div class="wf-cat">${esc(g.cat)}</div>`},
@@ -2151,8 +2152,23 @@ B.push(K=>{
           const sel=[];let vw=null;const up=()=>{document.getElementById("wfSel").textContent=[...sel,vw].filter(Boolean).join(" • ")||"—";document.getElementById("wfGo").disabled=!(sel.length===3&&vw)};
           root.querySelectorAll(".wf-k").forEach(b=>b.onclick=()=>{const L=b.getAttribute("data-L");if(b.classList.contains("v")){vw=L;root.querySelectorAll(".wf-k.v").forEach(x=>x.classList.toggle("on",x===b))}else{const i=sel.indexOf(L);if(i>=0)sel.splice(i,1);else if(sel.length<3)sel.push(L);b.classList.toggle("on",sel.includes(L))}up()});
           document.getElementById("wfGo").onclick=e=>{K.sendAct({k:v.k,fl:[...sel,vw]});e.target.disabled=true};return}}
-      if(v.ph==="wspeed"&&!(v.lock||[]).includes(me)){root.insertAdjacentHTML("beforeend",mini+`<button class="hx-buzz" id="wfBz" style="--c:#ff5a6e">🔔<b>أعرفها!</b></button>`);document.getElementById("wfBz").onclick=e=>{K.sendAct({k:v.k,buzz:1});e.target.disabled=true};return}
-      root.insertAdjacentHTML("beforeend",mini);C.watch(root,v,v.ph==="wspin"?"🎡":"👀",v.cur?`دور ${C.pnm(v,v.cur)}`:"ناظر الشاشة","");},
+      if(v.ph==="wspeed"&&!(v.lock||[]).includes(me)){root.insertAdjacentHTML("beforeend",`<p class="wf-what">⚡ جولة سريعة: الحروف تنكشف وحدة وحدة. عرفت العبارة؟ اضغط الجرس واكتبها (+١٠٠٠)</p>`+mini+`<button class="hx-buzz" id="wfBz" style="--c:#ff5a6e">🔔<b>أعرفها!</b></button>`);document.getElementById("wfBz").onclick=e=>{K.sendAct({k:v.k,buzz:1});e.target.disabled=true};return}
+      // not my move: always say what is happening and whose turn it is
+      const who=v.cur?C.pnm(v,v.cur):"";let e="👀",t="",n="";
+      if(v.ph==="wspeed"){e="⛔";t="فريقك جاوب غلط بهالعبارة";n="انتظر… يمكن ما أحد يعرفها 😅"}
+      else if(v.ph==="wbuzz"){e="🔔";t=`${who} ضغط الجرس ويكتب العبارة…`;n="إذا غلط ترجع الفرصة للباقين"}
+      else if(v.ph==="wact"){e="🎡";t=`دور ${who}`;n="يلف العجلة، أو يشتري حرف علة، أو يحل العبارة"}
+      else if(v.ph==="wspin"){e="🎡";t=`${who} يلف العجلة…`;n="ناظر وين توقف العجلة على الشاشة 👀"}
+      else if(v.ph==="wlet"){e="🔤";t=`${who} يختار حرف…`;n="إذا الحرف موجود يكمّل دوره، وإذا لا ينتقل الدور"}
+      else if(v.ph==="wbuy"){e="🛒";t=`${who} يشتري حرف علة…`;n=""}
+      else if(v.ph==="wsol"){e="💡";t=`${who} يحاول يحل العبارة…`;n=""}
+      else if(v.ph==="wround"){const w=v.won;e=w&&w.id===me?"🎉":"✅";t=w?(w.id===me?`حليتها! +${fmt(w.amt)}`:`${C.pnm(v,w.id)} حلّها! +${fmt(w.amt)}`):"خلصت الجولة";n=`العبارة: «${esc((w&&w.ph)||(v.tiles||[]).join(""))}»`+(v.sc?` • نقاطك: <b>${fmt(v.sc[me]||0)}</b>`:"")}
+      else if(v.ph==="wfpick"||v.ph==="wfsol"){e="🏆";t=`النهائي: ${who} يلعب`;n=v.ph==="wfpick"?"يختار ٣ حروف وحرف علة":"يحاول يحل العبارة… شجّعوه 📣"}
+      else if(v.ph==="wfres"){e=v.fwin?"🏆":"😅";t=v.fwin?`${who} حلّها! النقاط دبل`:"ما لحق يحلها";n=v.sc?`نقاطك: <b>${fmt(v.sc[me]||0)}</b>`:""}
+      else{t=who?`دور ${who}`:"ناظر الشاشة";}
+      root.insertAdjacentHTML("beforeend",mini);C.watch(root,v,e,t,n);},
+    // the letters keep opening during the speed round (and on the big screen's reveals): keep the phone's board in step
+    phoneLive(v){const b=document.querySelector(".wf-pboard");if(!b||!v.tiles)return;const h=v.tiles.map(t=>t===" "?`<i class="sp"></i>`:`<b>${esc(t)}</b>`).join("");if(b.dataset.h!==h){b.dataset.h=h;b.innerHTML=h}},
   };
 });
 
