@@ -234,4 +234,11 @@ class GameApiTest extends TestCase
         $res->assertSee('nonce="'.$m[1].'"', false);
         $res->assertDontSee('fonts.googleapis.com');
     }
+
+    public function test_bots_are_only_offered_where_they_are_turned_on(): void
+    {
+        $this->get('/')->assertOk()->assertSee('"bots":false', false);
+        config(['sahra.bots' => true]);
+        $this->get('/')->assertOk()->assertSee('"bots":true', false);
+    }
 }

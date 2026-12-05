@@ -23,6 +23,7 @@ class GameController extends Controller
                 'ready' => Reverb::configured(),
                 'api' => '/api',
                 'edition' => config('sahra.edition'),
+                'bots' => (bool) config('sahra.bots'),
                 'hostCode' => config('sahra.host_codes') !== [],
                 'build' => Asset::build(),
                 'badWords' => ['any' => config('profanity.anywhere', []), 'whole' => config('profanity.whole', [])],

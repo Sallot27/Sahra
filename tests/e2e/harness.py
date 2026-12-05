@@ -79,7 +79,7 @@ class Harness:
 
     def page_html(self):
         cfg = {"reverb": {"key": "k", "host": "x", "port": 443, "tls": True}, "ready": True, "api": "/api", "debug": True,
-               "edition": self.edition, "hostCode": False, "badWords": BAD}
+               "edition": self.edition, "bots": True, "hostCode": False, "badWords": BAD}
         return f"""<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="/css/fonts.css"><link rel="stylesheet" href="/css/sahra.css"><link rel="stylesheet" href="/css/sahra-art.css"></head><body><div class="stagebg"></div><div id="themebg"></div><canvas id="fx"></canvas>
 <div id="app"><div class="wrap narrow" id="root"></div></div>

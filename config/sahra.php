@@ -8,6 +8,9 @@ return [
     */
     'edition' => env('SAHRA_EDITION', 'private') === 'commercial' ? 'commercial' : 'private',
 
+    // 🤖 test bots in the lobby: only where SAHRA_BOTS=true (the staging environment); never on production
+    'bots' => filter_var(env('SAHRA_BOTS', false), FILTER_VALIDATE_BOOLEAN),
+
     /*
     | Optional purchase codes for opening a room on the big screen, comma
     | separated (e.g. SAHRA_HOST_CODES=SAHRA-7K2Q,SAHRA-PARTY). Players never

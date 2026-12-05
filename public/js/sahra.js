@@ -756,7 +756,7 @@ function publish(){
   if(H.ph==="lobby"&&teamCount()){tInit();v.tn=teamCount();v.tsel=H.tsel;v.tcol=H.tcol}
   v.lead=leadId();if(v.lead){if(H.ph==="menu"){v.sel=H.wheel.sel||null;if(H.wheel.spinning)v.spin=1}
     v.maxp=maxFor();
-    if(H.ph==="lobby"){v.serr=H.startErrMsg||"";v.op={};v.lk={};const G9=GAMES[H.game];(G9.options||[]).forEach(o=>{v.op[o.key]=opt(o.key);const lk=G9.optLock&&G9.optLock(o.key);if(lk)v.lk[o.key]=lk});v.bots=BOTS.length;v.botMax=Math.max(0,Math.min(14,maxFor()-H.order.filter(id=>!isBot(id)).length))}
+    if(H.ph==="lobby"){v.serr=H.startErrMsg||"";v.op={};v.lk={};const G9=GAMES[H.game];(G9.options||[]).forEach(o=>{v.op[o.key]=opt(o.key);const lk=G9.optLock&&G9.optLock(o.key);if(lk)v.lk[o.key]=lk});v.bots=BOTS.length;v.botMax=!CFG.bots?0:Math.max(0,Math.min(14,maxFor()-H.order.filter(id=>!isBot(id)).length))}
     if(canSkip())v.skip=1;if(inPlay())v.inplay=1}
   if(["scores","end","reveal","tally","result"].includes(H.ph))v.sc=H.sc;
   // private parts: each phone gets its own, encrypted for it (see SEC); the room's picture key goes to each phone
@@ -778,14 +778,14 @@ function goMenu(){H.paused=false;H.game=null;H.ph="menu";H.k++;H.quip=pick(QUIP.
 // test bots: hidden phones in this page
 const BOTS=[],BOT_NAMES=["بوت سعود","بوت نورة","بوت فهد","بوت ريم","بوت دانة","بوت سلطان","بوت لمى","بوت خالد","بوت هيا","بوت ناصر","بوت جود","بوت تركي","بوت شهد","بوت بدر"];
 const botPeer=b=>{try{return b.frame.contentWindow.__myPeer||null}catch(e){return null}};
-function setBots(n){let box=$("botbox");if(!box){box=document.createElement("div");box.id="botbox";box.setAttribute("aria-hidden","true");document.body.appendChild(box)}
+function setBots(n){if(!CFG.bots)n=0;let box=$("botbox");if(!box){box=document.createElement("div");box.id="botbox";box.setAttribute("aria-hidden","true");document.body.appendChild(box)}
   while(BOTS.length>n){const b=BOTS.pop(),id=botPeer(b);b.frame.remove();if(id)H.order=H.order.filter(x=>x!==id)}
   while(BOTS.length<n){const used=new Set(Object.values(H.names||{})),name=BOT_NAMES.find(x=>!used.has(x)&&!BOTS.some(b=>b.name===x))||"بوت "+(BOTS.length+1);
     const f=document.createElement("iframe");f.src="/?bot=1&code="+encodeURIComponent(ST.code)+"&name="+encodeURIComponent(name);f.title=name;box.appendChild(f);BOTS.push({name,frame:f})}
   H.lastKey="";sfx.pop()}
 // a bot knows the حروف answer about half the time
 window.__botHint=()=>H.game==="huroof"&&H.ph==="hans"&&H.g.q&&Math.random()<.55?H.g.q.a:null;
-const botsRow=()=>{const humans=H.order.filter(id=>!BOTS.some(b=>botPeer(b)===id)).length,max=Math.max(0,Math.min(14,maxFor()-humans));
+const botsRow=()=>{if(!CFG.bots)return"";const humans=H.order.filter(id=>!BOTS.some(b=>botPeer(b)===id)).length,max=Math.max(0,Math.min(14,maxFor()-humans));
   return`<div class="optrow botrow"><span>🤖 بوتات للتجربة</span><div class="seg">${[...Array(max+1).keys()].map(n=>`<button class="segb" data-bots="${n}" aria-pressed="${BOTS.length===n}">${n?fmt(n):"بدون"}</button>`).join("")}</div></div>`};
 // host controls: pause the clock, remove a player (they can't come back to this room)
 const inPlay=()=>!!H.game&&!["menu","lobby","end"].includes(H.ph);
@@ -1455,7 +1455,7 @@ function renderPlayer(){
     const seg=(label,items)=>`<div class="optrow"><span>${label}</span><div class="seg">${items}</div></div>`;
     root.innerHTML=head+`<p class="leadtag">🎮 أنت المضيف</p><p class="big">${G.emoji} ${esc(G.name)}</p>${phoneTeamsHTML(v)}
       <div class="col">
-      ${seg("🤖 بوتات",[...Array((v.botMax||0)+1).keys()].map(i=>`<button class="segb" data-lb="${i}" aria-pressed="${(v.bots||0)===i}">${i?fmt(i):"بدون"}</button>`).join(""))}
+      ${!v.botMax?"":seg("🤖 بوتات",[...Array((v.botMax||0)+1).keys()].map(i=>`<button class="segb" data-lb="${i}" aria-pressed="${(v.bots||0)===i}">${i?fmt(i):"بدون"}</button>`).join(""))}
       ${(G.options||[]).map(o=>{const lk=(v.lk||{})[o.key];return seg(esc(o.label)+(lk?`<small class="lockmsg">🔒 ${esc(lk.msg)}</small>`:""),o.choices.map(([val,l])=>`<button class="segb" data-lo="${esc(o.key)}" data-lv="${esc(String(val))}" aria-pressed="${String(lk?lk.v:op[o.key])===String(val)}" ${lk?"disabled":""}>${esc(l)}</button>`).join(""))}).join("")}
       <button class="btn coral wide" id="lcStart" ${n<G.min?"disabled":""}>يلا نبدأ!</button>
       ${n<G.min?`<p class="note center">تحتاج ${fmt(G.min)} لاعبين على الأقل (الحين ${fmt(n)}).</p>`:""}${v.serr?`<p class="err">⚠️ ${esc(v.serr)}</p>`:""}
