@@ -1617,7 +1617,7 @@ function botTick(){if(!window.__myPeer&&myPeer)window.__myPeer=myPeer;
     inp.dispatchEvent(new Event("input",{bubbles:true}))});
   const cv=$("pad");if(cv&&vis(cv)&&!BT.drew){BT.drew=true;botDraw(cv);return}
   if(Math.random()>.4)return;
-  const skip=b=>b.id==="undo"||b.id==="clr"||b.id==="rj"||b.matches("[data-kick],.snd,.bt-dice,[data-t],[data-w]")||(b.id==="hxBuzz"&&now-BT.at<BT.buzz);
+  const skip=b=>b.id==="undo"||b.id==="clr"||b.id==="rj"||b.matches("[data-kick],.snd,.bt-dice,[data-t],[data-w],[data-leave],[data-rules],[data-inv],#lcEnd,#endBtn,#sheetOk")||(b.id==="hxBuzz"&&now-BT.at<BT.buzz);
   const bs=[...root.querySelectorAll("button:not([disabled])")].filter(b=>vis(b)&&!skip(b));
   if(bs.length)bs[Math.floor(Math.random()*bs.length)].click()}
 async function boot(){
