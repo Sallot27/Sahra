@@ -242,9 +242,9 @@ class GameApiTest extends TestCase
         $this->get('/')->assertOk()->assertSee('"bots":true', false);
     }
 
-    public function test_production_is_locked_whatever_the_variables_say(): void
+    public function test_a_locked_address_stays_locked_whatever_the_variables_say(): void
     {
-        config(['sahra.maintenance' => false]);
+        config(['sahra.maintenance' => false, 'sahra.locked_hosts' => ['sahra-production']]);
         $prod = 'https://sahra-production-5pbfil.laravel.cloud';
 
         $this->get($prod.'/')->assertStatus(503)->assertSee('صيانة');

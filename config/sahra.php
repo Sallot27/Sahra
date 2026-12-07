@@ -32,6 +32,7 @@ return [
     | To open production again, remove its address from this list (a code change, on the owner's word).
     | Any other environment (staging) is open unless SAHRA_MAINTENANCE=true.
     */
-    'locked_hosts' => ['sahra-production'],
+    // production opened on the owner's word (Dec 7, 2026). To lock it again: ['sahra-production']
+    'locked_hosts' => [],
     'maintenance' => filter_var(env('SAHRA_MAINTENANCE', false), FILTER_VALIDATE_BOOLEAN),
 ];
