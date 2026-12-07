@@ -82,3 +82,10 @@ body:has(#artbg) .stagebg::after{opacity:.5}
 .steps li:nth-child(2) span{animation-delay:-1s}.steps li:nth-child(3) span{animation-delay:-2s}
 
 @media (prefers-reduced-motion: reduce){.card,.btn,.btn::after,.logo b,.logo small,.emoji,.code,.qrbox,#root>*{animation:none!important}}
+
+/* 🐢 lite mode (slow connection / weak phone): no sky canvas, no glass blur, no looping animations */
+body.lite #artbg,body.lite #artfx{display:none}
+body.lite .card{backdrop-filter:none!important;animation:none!important}
+body.lite *,body.lite *::before,body.lite *::after{animation-iteration-count:1!important;transition-duration:.08s!important}
+body.lite .btn::after,body.lite .logo b,body.lite .code,body.lite .qrbox,body.lite .emoji{animation:none!important}
+body.lite #root>*{animation-duration:.2s!important}

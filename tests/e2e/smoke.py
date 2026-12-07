@@ -33,6 +33,9 @@ async def run(game, secs):
                 except Exception: pass
             await asyncio.sleep(.6)
         errs = [e for e in h.errors if "ERR_FAILED" not in e and "404" not in e]
+        # every phone must be following the big screen (a phone stuck "waiting" means its messages were dropped)
+        stuck_ph = [i for i, p in enumerate(h.phones) if "بانتظار الشاشة الكبيرة" in await p.inner_text("#root")]
+        if stuck_ph: errs.append(f"phones not receiving the big screen: {stuck_ph}")
         return {"game": game, "steps": seen, "errors": errs[:5]}
 
 async def main():

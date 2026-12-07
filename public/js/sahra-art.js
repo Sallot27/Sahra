@@ -17,6 +17,13 @@
   if (document.body) mount(); else addEventListener("DOMContentLoaded", mount);
   const g = cv.getContext("2d"), f = fxc.getContext("2d");
   const still = matchMedia("(prefers-reduced-motion: reduce)");
+  /* 🐢 lite mode: on a slow connection, with data saver on, on a weak phone, or when the page can't keep up
+     (frames too slow), the moving sky and the heavy effects switch off so the game itself stays in sync.
+     body.lite also turns off the CSS animations and glass blur (sahra-art.css). */
+  const net = navigator.connection || {};
+  let lite = !!(net.saveData || /(^|-)2g$|^3g$/.test(net.effectiveType || "") || (navigator.deviceMemory && navigator.deviceMemory <= 2));
+  const goLite = why => { if (lite && document.body.classList.contains("lite")) return; lite = true; document.body.classList.add("lite"); running = false; cv.remove(); fxc.remove(); try { console.info("sahra: lite mode (" + why + ")"); } catch (e) {} };
+  if (net.addEventListener) net.addEventListener("change", () => { if (net.saveData || /(^|-)2g$|^3g$/.test(net.effectiveType || "")) goLite("network"); });
   const PAL = ["#ffcc33", "#ff4f6d", "#2ee6a6", "#4cc2ff", "#b98cff", "#ff9a3c", "#ff7fd0", "#a8e05f", "#7fe9ff"];
   const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
   let W = 0, H = 0, dpr = 1, small = false, items = [], orbs = [], stars = [], sparks = [], rockets = [], comet = null;
@@ -104,7 +111,10 @@
     requestAnimationFrame(frame);
     if (small && now - last < 32) return; // ~30 fps on phones
     if (W < 2 || H < 2 || W !== innerWidth || H !== innerHeight) { size(); if (W < 2 || H < 2) return; }
-    const dt = Math.max(0, Math.min(3, (now - (last || now)) / 16.7)); last = now;
+    const gap = now - (last || now), dt = Math.max(0, Math.min(3, gap / 16.7)); last = now;
+    // a page that keeps missing frames (over ~4 s, while visible) can't afford the sky
+    if (!since) since = now; frames++;
+    if (now - since > 4000) { const avg = (now - since) / frames; slowN = avg > (small ? 48 : 40) ? slowN + 1 : 0; frames = 0; since = now; if (slowN >= 2) return goLite("slow frames"); }
     if (!Number.isFinite(pmx) || !Number.isFinite(pmy)) pmx = pmy = mx = my = 0;
     pmx += (mx - pmx) * .04; pmy += (my - pmy) * .04;
     if (tint) tintA += ((tint ? .9 : 0) - tintA) * .02;
@@ -161,6 +171,9 @@
       for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), sp = rnd(1.2, 3.6); sparks.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1, life: rnd(22, 40), max: 40, c: pick(PAL), r: rnd(2, 3.4), g: .06, star: Math.random() < .4 }); } },
     // everything floats up faster for a moment (a new step, a new player…)
     lift() { kick = 1; },
+    // the game can switch lite mode on too (a slow connection)
+    lite(why) { goLite(why || "game"); },
+    isLite: () => lite,
     // a big celebration: fireworks and a rush of stars
     cheer() { api.burst(small ? 4 : 7); kick = 1.6; },
     // tint the sky with a color (or null for the usual sky)
@@ -168,12 +181,13 @@
   };
   window.SAHRA_ART = api;
 
-  function start() { if (running || still.matches) return; running = true; last = 0; requestAnimationFrame(frame); }
+  let slowN = 0, frames = 0, since = 0;
+  function start() { if (lite) { document.body && document.body.classList.add("lite"); return; } if (running || still.matches) return; running = true; last = 0; requestAnimationFrame(frame); }
   function stop() { running = false; }
   function paintStill() { size(); sky(0); for (const p of items) drawPiece(p, 0); }
   addEventListener("resize", () => { size(); if (still.matches) paintStill(); });
   addEventListener("pointermove", e => { if (e.pointerType === "mouse" && W > 1 && H > 1) { mx = (e.clientX / W - .5) * 2; my = (e.clientY / H - .5) * 2; } }, { passive: true });
-  document.addEventListener("visibilitychange", () => document.hidden ? stop() : start());
+  document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); else { since = 0; frames = 0; start(); } });
   still.addEventListener && still.addEventListener("change", () => { if (still.matches) { stop(); paintStill(); } else start(); });
   const go = () => { size(); if (still.matches) paintStill(); else start(); };
   if (document.readyState === "loading") addEventListener("DOMContentLoaded", go); else go();

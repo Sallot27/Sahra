@@ -398,6 +398,12 @@ const SEC=(()=>{
     mediaKey:b=>S.importKey("raw",ub(b),"AES-GCM",false,["encrypt","decrypt"]),
     secret:()=>b64(crypto.getRandomValues(new Uint8Array(24))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""),
   }})();
+/* The big screen's messages travel as ONE string: Reverb re-encodes event data through PHP (an empty {} comes
+   back as [], {"0":…} as a list, Arabic as \uXXXX), so a signature over an object would never match on the phone.
+   The string is deflate-compressed (≈5× smaller for Arabic JSON) when every phone in the room can open it. */
+const ZIP={ok:typeof CompressionStream==="function"&&typeof DecompressionStream==="function",
+  async pack(str){const buf=await new Response(new Blob([str]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer();return SEC.b64(new Uint8Array(buf))},
+  async unpack(b){return await new Response(new Blob([SEC.ub(b)]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text()}};
 // monotonic message numbers (also across a refresh), so an old message replayed later is ignored
 let SEQ=0;const nextSeq=()=>(SEQ=Math.max(SEQ+1,Date.now()*10));
 
@@ -446,7 +452,7 @@ function openChannel(hostToken,sk){return new Promise((res,rej)=>{
 function makeSender(ch,event,build){
   let timer=null,last=0,busy=false,again=false;
   const flush=async()=>{timer=null;if(busy){again=true;return}busy=true;last=Date.now();
-    try{const d=await build();if(d){const bytes=new Blob([JSON.stringify(d)]).size;if(bytes>9500)console.warn("sahra: message is large",bytes);try{ch.trigger(event,d)}catch(e){}}}
+    try{const d=await build();if(d){const bytes=new Blob([JSON.stringify(d)]).size;if(bytes>(CFG.debug?4000:9500))console.warn("sahra: message is large "+bytes);try{ch.trigger(event,d)}catch(e){}}}
     catch(e){console.error("sahra send",e)}
     busy=false;if(again){again=false;send()}};
   const send=()=>{if(timer)return;const wait=Math.max(0,120-(Date.now()-last));timer=setTimeout(flush,wait)};
@@ -476,7 +482,9 @@ async function hostRoom(resume){
     for(const [id,obj] of Object.entries(priv)){const ek=keyOf.get(id);if(!ek||!obj)continue;
       const js=JSON.stringify(obj),c=sealed.get(id);if(c&&c.js===js&&c.ek===ek){x[id]=c.ct;continue}
       try{const ct=await SEC.seal(await SEC.sharedWith(KEYS.ek.priv,ek),obj);sealed.set(id,{js,ek,ct});x[id]=ct}catch(e){}}
-    return{p:pub,x,s:await SEC.sign(KEYS.vk.priv,JSON.stringify(pub)+"|"+JSON.stringify(x))}});
+    const body=JSON.stringify({p:pub,x}),zip=ZIP.ok&&[...players.values()].every(e=>e.presence.dz===1);
+    const m=zip?"z"+await ZIP.pack(body):"j"+body;
+    return{m,s:await SEC.sign(KEYS.vk.priv,m)}});
   ch.bind("pusher:member_added",m=>{meet(m);send();notify()});
   ch.bind("pusher:member_removed",m=>{players.delete(m.id);keyOf.delete(m.id);sealed.delete(m.id);notify()});
   // only a phone's own messages count: encrypted with the key that phone shares with this screen
@@ -499,7 +507,7 @@ async function playerRoom(){
   await loadKeys(false);
   const sk=tabSecret();
   const {ch,members}=await openChannel(null,sk);
-  const self={peer:members.me.id,sameTab:true,presence:{}};
+  const self={peer:members.me.id,sameTab:true,presence:{dz:ZIP.ok?1:0}};
   const host={peer:null,sameTab:false,presence:null},hosts=new Map();
   const meetHost=m=>{if(m.info&&m.info.role==="host"&&typeof m.info.ek==="string"&&typeof m.info.vk==="string"){hosts.set(m.id,{ek:m.info.ek,vk:m.info.vk});host.peer=m.id;return true}return false};
   members.each(meetHost);
@@ -508,17 +516,23 @@ async function playerRoom(){
     return{from:self.peer,c:await SEC.seal(await SEC.sharedWith(KEYS.ek.priv,h.ek),{q:nextSeq(),p:self.presence})}});
   // a message from the big screen counts only with the room screen's signature; my private part is opened with my key
   ch.bind("client-host",(d,meta)=>{if(meta&&meta.user_id&&!String(meta.user_id).startsWith("h-"))return;
-    if(!d||!d.p||typeof d.p!=="object"||typeof d.s!=="string")return;
-    chain=chain.then(async()=>{const body=JSON.stringify(d.p)+"|"+JSON.stringify(d.x||{});
+    if(!d||typeof d.m!=="string"||typeof d.s!=="string"||d.m.length>200000)return;
+    chain=chain.then(async()=>{
       const ids=[host.peer,...hosts.keys()].filter((x,i,a)=>x&&a.indexOf(x)===i);let h=null;
-      for(const id of ids){const c=hosts.get(id);if(c&&await SEC.verify(c.vk,d.s,body)){h=c;break}}
+      for(const id of ids){const c=hosts.get(id);if(c&&await SEC.verify(c.vk,d.s,d.m)){h=c;break}}
       if(!h)return;
+      const o=JSON.parse(d.m[0]==="z"?await ZIP.unpack(d.m.slice(1)):d.m.slice(1));d={p:o.p,x:o.x};
+      if(!d.p||typeof d.p!=="object")return;
       if(h.vk!==lastVk){lastVk=h.vk;lastSq=0}
       if(typeof d.p.sq!=="number"||d.p.sq<=lastSq)return;lastSq=d.p.sq;
       let v=d.p;const mine=d.x&&d.x[self.peer];
       if(typeof mine==="string"){try{v={...v,...await SEC.open(await SEC.sharedWith(KEYS.ek.priv,h.ek),mine)}}catch(e){}}
       if(v.mk&&v.mi)MEDIA.set(v.mk,v.mi);delete v.mk;
-      host.presence=v;notify()}).catch(()=>{})});
+      gotAt=Date.now();host.presence=v;notify()}).catch(()=>{})});
+  // the big screen re-sends at least every 3 s: a phone that hears nothing for 8 s has a slow link, so it drops
+  // the heavy graphics (🐢 lite mode) to keep up, and says so
+  let gotAt=Date.now();setInterval(()=>{if(!host.presence||document.hidden)return;const gap=Date.now()-gotAt;
+    if(gap>8000){ART.lite&&ART.lite("slow network");if(pusher&&pusher.connection.state==="connected")netBanner("slow")}else if($("netbar")&&pusher.connection.state==="connected")netBanner("connected")},2000);
   ch.bind("pusher:member_added",m=>{if(meetHost(m)){clearTimeout(lostTimer);lostTimer=null;send();onFound()}});
   ch.bind("pusher:member_removed",m=>{if(hosts.has(m.id)&&m.id!==host.peer)hosts.delete(m.id);if(m.id===host.peer&&!lostTimer)lostTimer=setTimeout(()=>onLost(),8000)});
   pusher.connection.bind("state_change",s=>{if(s.current==="connected")send()});
@@ -581,7 +595,7 @@ document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest
 function netBanner(state){let b=$("netbar");const bad=state&&state!=="connected";
   if(!bad){if(b)b.remove();return}
   if(!b){b=document.createElement("div");b.id="netbar";b.setAttribute("role","status");document.body.appendChild(b)}
-  b.textContent=state==="connecting"||state==="initialized"?"🔄 نرجع نتصل… لحظة":"📶 الاتصال مقطوع. تأكد من الإنترنت، وبنرجع تلقائياً"}
+  b.textContent=state==="slow"?"🐢 الإنترنت عندك بطيء… خففنا الرسومات عشان تلحق اللعبة":state==="connecting"||state==="initialized"?"🔄 نرجع نتصل… لحظة":"📶 الاتصال مقطوع. تأكد من الإنترنت، وبنرجع تلقائياً"}
 function watchNet(){if(!pusher||!pusher.connection)return;pusher.connection.bind("state_change",st=>{clearTimeout(watchNet.t);
   if(st.current==="connected")netBanner("connected");else watchNet.t=setTimeout(()=>netBanner(st.current),1500)})}
 // invite: copy the link, send it on WhatsApp, or the phone's own share sheet

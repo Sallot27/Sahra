@@ -19,6 +19,8 @@ LIC = ["سبيستون", "أفلام ومسلسلات", "ديزني", "أغان�
 
 MOCK_PUSHER = r"""
 (function(){
+  function phpish(v){if(Array.isArray(v))return v.map(phpish);if(v&&typeof v==="object"){const k=Object.keys(v);
+    if(!k.length)return[];if(k.every((x,i)=>x===String(i)))return k.map(x=>phpish(v[x]));const o={};k.forEach(x=>o[x]=phpish(v[x]));return o}return v}
   class Ch{
     constructor(p,name){this.p=p;this.name=name;this.h={};this.members=new Map();this.bc=new BroadcastChannel("mock:"+name);
       this.bc.onmessage=e=>this.onMsg(e.data);
@@ -38,7 +40,10 @@ MOCK_PUSHER = r"""
       else if(m.t==="ev"){this.emit(m.ev,m.data,{user_id:m.from})}}
     bind(ev,fn){(this.h[ev]=this.h[ev]||[]).push(fn)}
     emit(ev,d,meta){(this.h[ev]||[]).forEach(f=>{try{f(d,meta)}catch(e){console.error(e)}})}
-    trigger(ev,data){if(JSON.stringify(data).length>20000)console.error("too big",ev);this.bc.postMessage({t:"ev",ev,data,from:this.me&&this.me.id})}
+    // like Reverb: the event's data goes through PHP json_decode(assoc)+json_encode, so an empty {} comes back as []
+    // and {"0":..,"1":..} as a list; and like Reverb's default, a message over 10 KB closes the connection
+    trigger(ev,data){const raw=JSON.stringify(data);if(new Blob([raw]).size>10000){console.error("too big for Reverb",ev,raw.length);return}
+      this.bc.postMessage({t:"ev",ev,data:phpish(JSON.parse(raw)),from:this.me&&this.me.id})}
   }
   window.Pusher=class{constructor(key,opts){this.opts=opts;this.connection={bind(){}}}subscribe(n){return new Ch(this,n)}disconnect(){}};
 })();
