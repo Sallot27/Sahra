@@ -147,7 +147,7 @@ class Harness:
         f = PUB / path.lstrip("/")
         if f.is_file():
             ct = {".css": "text/css", ".js": "application/javascript", ".mp3": "audio/mpeg", ".svg": "image/svg+xml",
-                  ".png": "image/png", ".woff2": "font/woff2", ".gif": "image/gif", ".webp": "image/webp"}.get(f.suffix, "application/octet-stream")
+                  ".png": "image/png", ".woff2": "font/woff2", ".gif": "image/gif", ".webp": "image/webp", ".mp4": "video/mp4", ".jpg": "image/jpeg"}.get(f.suffix, "application/octet-stream")
             return await r.fulfill(status=200, content_type=ct, body=f.read_bytes())
         return await r.fulfill(status=404, body=b"")
 

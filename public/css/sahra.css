@@ -1148,3 +1148,20 @@ button:focus-visible,a:focus-visible,input:focus-visible,[tabindex]:focus-visibl
 .cup-cup{font-size:120px;line-height:1;animation:emojiFloat 2.4s ease-in-out infinite;filter:drop-shadow(0 0 30px rgba(255,204,51,.6))}
 .cup-champ .cup-t{transform:scale(1.25);margin:18px 0}
 .wf-what{text-align:center;font-weight:800;font-size:16px;background:rgba(255,204,51,.12);border:2px dashed rgba(255,204,51,.45);border-radius:14px;padding:8px 12px;margin:4px 0}
+
+/* فبركة: the film that opens each stage */
+.fab-film{position:relative;width:min(100%,calc((100vh - 150px) * 16 / 9));margin:0 auto;aspect-ratio:16/9;border-radius:26px;overflow:hidden;
+  box-shadow:0 0 0 4px rgba(255,204,51,.45),0 24px 70px rgba(0,0,0,.6);background:#000;animation:filmIn .5s cubic-bezier(.2,1.2,.4,1) both}
+.fab-film video{width:100%;height:100%;object-fit:cover;display:block}
+.fab-skip{position:absolute;bottom:16px;inset-inline-end:16px;font-size:18px;padding:8px 16px;background:rgba(10,6,25,.55)!important;backdrop-filter:blur(4px)}
+@keyframes filmIn{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
+
+/* perceived speed: a skeleton while waiting, a chip the moment you tap, a busy join button */
+.skel{display:flex;flex-direction:column;gap:10px;align-items:center;margin:18px auto 6px;width:min(320px,90%)}
+.skel i{display:block;width:100%;height:18px;border-radius:10px;background:linear-gradient(90deg,rgba(255,255,255,.06),rgba(255,255,255,.18),rgba(255,255,255,.06));background-size:200% 100%;animation:skel 1.2s linear infinite}
+.skel i:first-child{height:90px;width:90px;border-radius:50%}.skel i.s{width:60%}
+@keyframes skel{to{background-position:-200% 0}}
+#sentchip{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:65;font-weight:800;font-size:15px;padding:6px 14px;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.35);pointer-events:none;animation:chipIn .18s ease-out}
+#sentchip.go{background:var(--sky);color:#0b1630}#sentchip.ok{background:var(--mint);color:#062a1f}#sentchip.slow{background:var(--coral);color:#fff}
+@keyframes chipIn{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translate(-50%,0)}}
+.btn.busy{opacity:.9;cursor:progress;background-image:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.25),rgba(255,255,255,0));background-size:200% 100%;animation:skel 1s linear infinite}

@@ -669,7 +669,8 @@ function landing(msg,hostMsg){
     if(hasBad(nk))return m.textContent="هذا الاسم غير مناسب 🙏 اختر اسم ثاني أو اضغط 🎲";
     if(wasKicked(cd))return m.textContent="المضيف أخرجك من هذي الغرفة، فما تقدر تدخلها مرة ثانية.";
     ST.nick=nk;ST.code=cd;saveST();
-    const jb=$("joinBtn");jb.disabled=true;jb.textContent="جاري الاتصال…";
+    const jb=$("joinBtn");jb.disabled=true;jb.classList.add("busy");jb.textContent="🔐 نجهز اتصال آمن…";
+    setTimeout(()=>{if(jb.isConnected&&jb.disabled)jb.textContent="📡 ندخل الغرفة…"},900);setTimeout(()=>{if(jb.isConnected&&jb.disabled)jb.textContent="⏳ لحظات… الإنترنت بطيء شوي"},5000);
     const err=await connect(false);if(err){dropCode();return landing(err)}
     startPlayer();
   };
@@ -853,7 +854,7 @@ function teamsLobbyHTML(){const nt=teamCount();tInit();const cols=teamColors(nt)
   return`<div class="tl-wrap"><div class="tl-teams">${cols.map((c,t)=>`<div class="tl-team" style="--c:${c.c}"><b>${c.e} الفريق ${c.n}</b><div>${H.order.filter(id=>H.tsel[id]===t).map(id=>`<span>${plHTML(id,"",H.order.indexOf(id))}</span>`).join("")||'<small>ولا أحد للحين</small>'}</div></div>`).join("")}</div>
     ${free.length?`<p class="note center">بدون فريق (بينقسمون تلقائياً): ${free.map(id=>esc(nm(id))).join("، ")}</p>`:""}
     <p class="note center">📱 كل واحد يختار فريقه ولونه من جواله • <button class="btn ghost tl-shuf" data-tshuf="1">🎲 قسّم الفرق عشوائي</button></p></div>`}
-function pickGame(id){shuffleTrack(id);H.startErrMsg="";{const mx=(GAMES[id]&&GAMES[id].max)||MAXP;if(H.order.length>mx)H.order=H.order.slice(0,mx)}H.game=id;H.ph="lobby";H.k++;H.quip=pick(QUIP.lobby)}
+function pickGame(id){shuffleTrack(id);if(id==="fabraka")fabPreload();H.startErrMsg="";{const mx=(GAMES[id]&&GAMES[id].max)||MAXP;if(H.order.length>mx)H.order=H.order.slice(0,mx)}H.game=id;H.ph="lobby";H.k++;H.quip=pick(QUIP.lobby)}
 function startGame(){const G0=GAMES[H.game],err=G0&&G0.startErr?G0.startErr():"";
   // a game can refuse to start (e.g. needs an even number of players); say why on the big screen
   if(err){H.quip=err;H.startErrMsg=err;H.lastKey="";sfx.lie();return}H.startErrMsg="";
@@ -1047,6 +1048,8 @@ function renderHost(){
   const ab=$("againBtn");if(ab)ab.onclick=()=>pickGame(H.game);
   const eb=$("endBtn");if(eb)eb.onclick=()=>{if(eb.dataset.sure==="1"){eb.disabled=true;endEvening();return}
     eb.dataset.sure="1";eb.textContent="🏁 متأكد؟ تنتهي السهرة وتنحذف الغرفة";eb.classList.add("sure");setTimeout(()=>{if(eb.isConnected){eb.dataset.sure="";eb.textContent="🏁 إنهاء";eb.classList.remove("sure")}},4000)};
+  const ff=$("fabFilm");if(ff&&!ff.dataset.w){ff.dataset.w=1;ff.onended=()=>{if(H.g)H.g.filmDone=true};ff.onerror=()=>{if(H.g)H.g.filmDone=true};const p=ff.play();if(p&&p.catch)p.catch(()=>{})}
+  const fs=$("fabSkip");if(fs)fs.onclick=()=>{if(H.g)H.g.filmDone=true};
   const kb=$("skipBtn");if(kb)kb.onclick=()=>{if(Date.now()-(H._skipAt||0)<1500)return;H._skipAt=Date.now();kb.disabled=true;skipNow(true)};
   if(G&&G.after)G.after();
   if(H.ph==="pick"&&G&&G.spotNames)runSpot(G.spotNames());
@@ -1135,6 +1138,12 @@ const optsHTML=g=>`<div class="opts">${g.opts.map((o,i)=>`<div class="opt" dir="
 /* ================= GAME: فبركة ================= */
 // question multipliers: first part ×1, then ×2, and the last «الفبركة الأخيرة» ×3
 const fabSteps=n=>{const a=Math.ceil((n-1)/2),b=n-1-a;return[...Array(a).fill(1),...Array(b).fill(2),3]};
+/* فبركة: a short film opens each stage (round one, round two, the final), sound off. Round one has two films,
+   one picked at random. The films are preloaded when the game starts so they play at once. */
+const FAB_FILMS={1:[["round1a",6],["round1b",10.1]],2:[["round2",10.1]],3:[["final",10.1]]};
+const FAB_TITLE={1:"الجولة الأولى",2:"الجولة الثانية",3:"الجولة النهائية"};
+let fabPre=null;
+function fabPreload(){if(fabPre)return;fabPre=[];Object.values(FAB_FILMS).flat().forEach(([n])=>{const v=document.createElement("video");v.muted=true;v.preload="auto";v.src="/video/fab/"+n+".mp4";fabPre.push(v)})}
 const FAB={
   id:"fabraka",name:"فبركة",emoji:"🤥",color:"#ffcc33",min:2,
   desc:"حقائق غريبة لدرجة إنها تبدو كذب. اكتب كذبة تخدع أصحابك واكتشف الحقيقة.",
@@ -1152,17 +1161,22 @@ const FAB={
   choose(t,by){goTopic(t,()=>this.afterTopic(t),by)},
   afterTopic(t){const f=this.fresh(t);if(!f.length)return this.next();this.lie(f[0])},
   mark(i){this.used.add(QS[i].id);try{localStorage.setItem("fabraka_used",JSON.stringify([...this.used]))}catch(e){}},
-  start(){H.g={step:-1};this.next()},
+  start(){H.g={step:-1,lastM:0};fabPreload();this.next()},
   options:[roundsOpt([4,7,10],7,"عدد الأسئلة"),{key:"lang",label:"لغة الأسئلة",choices:[["ar","عربي فقط"],["both","عربي + English"]],def:"ar"}],
   m(){const s=H.g.steps||fabSteps(7);return s[Math.max(0,H.g.step)]||1},
   next(){const g=H.g;g.step++;H.k++;
     if(!g.steps)g.steps=fabSteps(opt("r"));if(g.step>=g.steps.length)return finishGame();
+    // a new stage starts with its film
+    const m=this.m();if(m!==g.lastM){g.lastM=m;const [file,secs]=pick(FAB_FILMS[m]);g.film={file,m};H.ph="fintro";H.quip=FAB_TITLE[m];setTimer(Math.ceil(secs)+1);return}
+    this.go()},
+  go(){const g=H.g;H.k++;
     if(this.m()===3){H.quip=pick(QUIP.final);return this.choose(pick(this.topics()))}
     const act=active();g.picker=act[g.step%Math.max(1,act.length)]||null;g.pick=this.topics();
     H.ph="pick";H.quip=pick(QUIP.pick);setTimer(20)},
   lie(qi){const g=H.g,q=QS[qi];this.mark(qi);g.q=qi;g.truth=q.a;g.alts=q.alt;g.decoys=q.d;g.ex=null;
     bluffLie(g,60);if(this.m()!==3)H.quip=pick(QUIP.lie)},
   tick(now){const g=H.g;
+    if(H.ph==="fintro"){if(now>H.end||g.forceSkip||g.filmDone){g.forceSkip=false;g.filmDone=false;this.go()}return}
     if(H.ph==="pick"){const a=g.picker&&actOf(g.picker);
       if(a&&Number.isInteger(a.pick)&&g.pick[a.pick]!==undefined)this.choose(g.pick[a.pick],g.picker);
       else if(!g.picker||!active().includes(g.picker)||now>H.end||g.forceSkip){g.forceSkip=false;this.choose(pick(g.pick))}}
@@ -1170,7 +1184,7 @@ const FAB={
     else if(H.ph==="choose"){if(bluffTickChoose(g,now))bluffReveal(g,this.m(),0)}
     else if(H.ph==="reveal"){if(bluffTickReveal(g,now)){H.ph="scores";H.k++;setTimer(8);H.quip=pick(QUIP.scores)}}
     else if(H.ph==="scores"){if(now>H.end)this.next()}},
-  view(v){const g=H.g;v.m=this.m();
+  view(v){const g=H.g;v.m=this.m();if(H.ph==="fintro"){v.title=FAB_TITLE[g.film.m];return}
     if(H.ph==="pick"){v.picker=g.picker;v.cats=g.pick}
     if(H.ph==="lie"||H.ph==="choose"){v.q=QS[g.q].q;v.ql=QS[g.q].l||"ar"}
     bluffView(g,v)},
@@ -1179,6 +1193,8 @@ const FAB={
   themeName(){const g=H.g;return["lie","choose","reveal"].includes(H.ph)&&QS[g.q]?QS[g.q].t:null},
   ticket(fill){const q=QS[H.g.q];return`<div class="ticket" ${fill!==undefined?'style="animation:none"':""}><span class="cat">${theme(q.t).e} ${esc(q.t)}</span><p class="qtext" dir="${q.l==="en"?"ltr":"rtl"}">${blankify(q.q,fill?q.a:"")}</p></div>`},
   render(){const g=H.g;
+    if(H.ph==="fintro")return`<div class="fab-film"><video id="fabFilm" src="/video/fab/${g.film.file}.mp4" poster="/video/fab/${g.film.file}.jpg" muted autoplay playsinline preload="auto"></video>
+      <button class="btn ghost fab-skip" id="fabSkip">تخطّي ⏭</button></div>`;
     if(H.ph==="pick")return`<div class="spread"><div class="row"><div class="av lg" style="--c:${col(g.picker)}">${face(g.picker)}</div><h2 style="font-size:clamp(30px,calc(var(--sw)*0.04),46px)">${esc(nm(g.picker))} يختار الموضوع…</h2></div>${ringHTML()}</div>
       ${spotlightHTML(g.pick)}`;
     if(H.ph==="lie")return`<div class="spread">${sayHTML(H.quip)}${ringHTML()}</div>${this.ticket()}
@@ -1375,7 +1391,12 @@ function startPlayer(){
   onLost=()=>{ME.lost=true;root.innerHTML=`<div class="emoji">🔌</div><p class="big">انقطع الاتصال</p><p class="note center">الشاشة الكبيرة انقفلت أو النت فصل.<br>إذا رجعت بنرجعك تلقائياً 🔄</p><button class="btn wide" id="rj">ادخل من جديد</button>`;$("rj").onclick=()=>location.reload()};
   setTimeout(renderPlayer,50);setInterval(renderPlayer,500);
 }
-function sendAct(a){room.presence({act:a}).catch(()=>{})}
+function sendAct(a){room.presence({act:a}).catch(()=>{});sentChip(true)}
+// the moment you tap, a chip says it's on its way; it turns to ✓ when the big screen's next message arrives
+let _chipT=null;function sentChip(on){let c=$("sentchip");
+  if(on){if(!c){c=document.createElement("div");c.id="sentchip";c.setAttribute("role","status");document.body.appendChild(c)}c.className="go";c.textContent="⏳ يوصل…";ME.chipAt=Date.now();try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}
+    clearTimeout(_chipT);_chipT=setTimeout(()=>{if(c.className==="go"){c.className="slow";c.textContent="📶 الإنترنت بطيء… بيوصل"}},3500);return}
+  if(!c||c.className==="ok"||!ME.chipAt)return;ME.chipAt=0;clearTimeout(_chipT);c.className="ok";c.textContent="✓ وصل";_chipT=setTimeout(()=>{c&&c.remove()},900)}
 /* the phone's side of the room's pictures: say "I have the key" once it arrives, then upload my selfie
    encrypted with it (one try every 10 s until it works) */
 function phoneMedia(){if(!MEDIA.has())return;
@@ -1422,14 +1443,14 @@ function wireTeams(v){root.querySelectorAll("[data-tj]").forEach(b=>b.onclick=()
   root.querySelectorAll("[data-tc]").forEach(b=>b.onclick=()=>{const [t,c]=b.dataset.tc.split(",").map(Number);sendAct({k:v.k,tc:[t,c],n:Date.now()});root.querySelectorAll(".tp-c").forEach(x=>x.classList.toggle("sel",x===b))})}
 function renderPlayer(){
   if(ME.lost)return;
-  const v=hostView();root.className="wrap narrow";ME.lastV=v;
+  const v=hostView();root.className="wrap narrow";ME.lastV=v;if(ME.chipAt&&Date.now()-ME.chipAt>150)sentChip(false);
   if(v&&v.closed){roomEnded();return}
   phoneMedia();
   setThemeBg(v?(v.ph==="topic"?v.topic:v.theme):null);
   const idx=v&&Array.isArray(v.order)?v.order.indexOf(myPeer):-1;
   const c=idx>=0?COLORS[idx%COLORS.length]:"#a99bd9",f=avImg(v&&v.av&&v.av[myPeer],idx>=0?FACES[idx%FACES.length]:"🙂");
   const head=`<div class="phead"><span class="me"><div class="av sm" style="--c:${c}">${f}</div><span>${esc(ST.nick)}</span></span><span class="row" style="gap:6px"><span class="pill" style="direction:ltr">${esc(ST.code)}</span>${v&&v.game&&GAMES[v.game]&&v.ph!=="menu"?`<button class="leavebtn help" data-rules="${esc(v.game)}" type="button" aria-label="طريقة اللعب">؟</button>`:""}<button class="leavebtn" data-leave="1" type="button" aria-label="اطلع من الغرفة">🚪 اطلع</button></span></div>`;
-  if(!v){if(ME.lastKey!=="none"){ME.lastKey="none";root.innerHTML=head+`<div class="emoji">📡</div><p class="big">بانتظار الشاشة الكبيرة…</p>`}return}
+  if(!v){if(ME.lastKey!=="none"){ME.lastKey="none";root.innerHTML=head+`<div class="skel" aria-hidden="true"><i></i><i></i><i class="s"></i></div><p class="big">بانتظار الشاشة الكبيرة…</p><p class="note center">🔐 دخلت الغرفة بأمان. أول ما تتحرك الشاشة يطلع لك كل شي هنا</p>`}return}
   if(myPeer&&Array.isArray(v.kick)&&v.kick.includes(myPeer)){ME.lost=true;rememberKick(ST.code);try{pusher&&pusher.disconnect()}catch(_){}
     root.innerHTML=`<div class="emoji">🚪</div><p class="big">تم إخراجك من الغرفة</p><p class="note center">المضيف أخرجك من هذي السهرة.</p><a class="btn wide" href="/" style="text-align:center;text-decoration:none">الصفحة الرئيسية</a>`;return}
   if(v.paused){leadBar(v,v.lead===myPeer);if(ME.lastKey!=="paused"){ME.lastKey="paused";root.innerHTML=head+`<div class="emoji">⏸️</div><p class="big">اللعبة متوقفة</p><p class="note center">استريحوا شوي… بنكمل من نفس المكان 😌</p>`}return}
@@ -1481,6 +1502,7 @@ function renderPlayer(){
   if(v.ph==="lobby"){const G=GAMES[v.game];root.innerHTML=head+`<p class="big">${G?G.emoji+" "+G.name:""}</p><p class="note center">${G?esc(G.desc):""}</p>${v.tn?phoneTeamsHTML(v):""}
     ${G&&G.rules?`<div class="howto"><h3>كيف نلعب؟</h3><ol class="rules">${G.rules.map(r=>`<li>${esc(r)}</li>`).join("")}</ol></div>`:""}
     <p class="waitline">⏳ اللعبة بتبدأ أول ما يضغط المضيف «يلا نبدأ»</p>${v.tn?"":myMon()}`;wireTeams(v);return}
+  if(v.ph==="fintro"){root.innerHTML=head+`<div class="emoji">🎬</div><p class="big">${esc(v.title||"")}</p><p class="waitline">👀 ناظر الشاشة الكبيرة… اللعبة تبدأ بعد الفيلم</p>${myMon()}`;return}
   if(v.ph==="pick"){
     if(v.picker===myPeer){root.innerHTML=head+`<h2 style="font-size:30px">اختر الموضوع 👇</h2>${tline}<div class="tgrid">${(v.cats||[]).map((cc,i)=>{const t=theme(cc);return`<button class="pbtn tbtn" data-i="${i}" style="--a:${t.a};--b:${t.b}"><span>${t.e}</span>${esc(cc)}</button>`}).join("")}</div>`;
       root.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{sendAct({k:v.k,pick:+b.dataset.i});root.querySelectorAll("[data-i]").forEach(x=>x.disabled=true)})}
