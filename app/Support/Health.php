@@ -2,7 +2,6 @@
 
 namespace App\Support;
 
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -19,9 +18,7 @@ class Health
     public static function count(string $what, int $by = 1): void
     {
         try {
-            $key = 'h:'.$what.':'.intdiv(time(), 60);
-            Cache::add($key, 0, 600);
-            Cache::increment($key, $by);
+            Counter::add('h:'.$what.':'.intdiv(time(), 60), $by, time() + 600);
             if (isset(self::LINES[$what]) && self::recent($what) >= self::LINES[$what]) {
                 self::alert($what, self::recent($what).' × '.self::label($what).' في آخر ٥ دقايق');
             }
@@ -34,12 +31,12 @@ class Health
     public static function recent(string $what, int $minutes = 5): int
     {
         $now = intdiv(time(), 60);
-        $sum = 0;
+        $keys = [];
         for ($i = 0; $i < $minutes; $i++) {
-            $sum += (int) Cache::get('h:'.$what.':'.($now - $i), 0);
+            $keys[] = 'h:'.$what.':'.($now - $i);
         }
 
-        return $sum;
+        return Counter::sum($keys);
     }
 
     /** WebSocket messages counted today (reported by the big screens) */
@@ -49,9 +46,7 @@ class Health
             return;
         }
         try {
-            $key = 'h:ws:'.gmdate('Ymd');
-            Cache::add($key, 0, 2 * 86400);
-            $total = (int) Cache::increment($key, $n);
+            $total = Counter::add('h:ws:'.gmdate('Ymd'), $n, time() + 2 * 86400);
             $cap = max(1, (int) config('sahra.ws_daily_messages'));
             if ($total >= 0.9 * $cap) {
                 self::alert('ws-day', 'رسائل الاتصال اليوم '.$total.' من '.$cap.' ('.round(100 * $total / $cap).'%). إذا خلصت، الجوالات ما توصلها الشاشة.');
@@ -62,14 +57,18 @@ class Health
 
     public static function messagesToday(): int
     {
-        return (int) Cache::get('h:ws:'.gmdate('Ymd'), 0);
+        try {
+            return Counter::get('h:ws:'.gmdate('Ymd'));
+        } catch (\Throwable) {
+            return 0;
+        }
     }
 
     /** one alert per kind every 30 minutes, to the webhook (if set) and the log */
     public static function alert(string $kind, string $text): void
     {
         try {
-            if (! Cache::add('h:alerted:'.$kind, 1, 1800)) {
+            if (Counter::hit('alerted:'.$kind, 1800) > 1) {
                 return;
             }
             $env = (string) config('app.url');
