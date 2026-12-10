@@ -1,0 +1,171 @@
+{
+ "run": "probe2-48544852664",
+ "houses": 5,
+ "http": {
+  "page": {
+   "n": 15,
+   "ok": 15,
+   "codes": {
+    "200": 15
+   },
+   "p50": 224.9,
+   "p95": 422.3
+  },
+  "create": {
+   "n": 5,
+   "ok": 5,
+   "codes": {
+    "201": 5
+   },
+   "p50": 487.5,
+   "p95": 663.4
+  },
+  "auth": {
+   "n": 36,
+   "ok": 36,
+   "codes": {
+    "200": 36
+   },
+   "p50": 102.5,
+   "p95": 381.8
+  },
+  "check": {
+   "n": 10,
+   "ok": 10,
+   "codes": {
+    "200": 10
+   },
+   "p50": 208.9,
+   "p95": 534.0
+  },
+  "end": {
+   "n": 5,
+   "ok": 5,
+   "codes": {
+    "200": 5
+   },
+   "p50": 102.9,
+   "p95": 647.6
+  }
+ },
+ "ws_connect": {
+  "tried": 16,
+  "ok": 16,
+  "refused_full": 0,
+  "p50": 245,
+  "p95": 328
+ },
+ "ws_subscribe": {
+  "presence-room": {
+   "tried": 16,
+   "ok": 16,
+   "p50": 101
+  },
+  "private-p": {
+   "tried": 20,
+   "ok": 20,
+   "p50": 101
+  }
+ },
+ "delivery_ms": {
+  "n": 100,
+  "p50": 47.4,
+  "p95": 116.5,
+  "p99": 117.3,
+  "max": 117.8
+ },
+ "per_phone_received": {
+  "phones": 10,
+  "from_screen": 10,
+  "from_other_phones": 39.6
+ },
+ "joined": [
+  2,
+  2,
+  2,
+  2,
+  2
+ ],
+ "private_lines": [
+  2,
+  2,
+  2,
+  2,
+  2
+ ],
+ "flood": {
+  "sent": 198,
+  "kicked_after_s": null,
+  "cut_off_after_kick_s": null,
+  "closed": null,
+  "errors": []
+ },
+ "attack": {
+  "xff_spoof_statuses": [
+   202,
+   202,
+   202,
+   202,
+   202,
+   202,
+   429,
+   429,
+   429,
+   429,
+   429,
+   429
+  ],
+  "guess": {
+   "tries": 200,
+   "404": 20,
+   "429": 180,
+   "first_429_at": 21
+  },
+  "create": {
+   "201": 8,
+   "429": 32
+  },
+  "same_device_auth": {
+   "200": 90,
+   "429": 30
+  },
+  "health": {
+   "status": "ok",
+   "problems": [],
+   "warnings": [],
+   "checks": {
+    "database": {
+     "ok": true,
+     "ms": 3
+    },
+    "cache": {
+     "ok": true
+    },
+    "websockets": {
+     "ok": true,
+     "ms": 69,
+     "connections": 0,
+     "max": 100
+    },
+    "messages_today": {
+     "used": 0,
+     "cap": 200000,
+     "percent": 0
+    },
+    "last_5_minutes": {
+     "5xx": 0,
+     "client": 0,
+     "429": 248,
+     "miss": 20
+    },
+    "rooms_open": 0
+   },
+   "at": "2026-12-10T12:24:12+00:00",
+   "you": "20.189.190.176"
+  },
+  "seen_ip": [
+   "20.189.190.176",
+   "20.189.190.176"
+  ]
+ }
+}
