@@ -31,4 +31,13 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+        // every real server error and every refused (too many) request is counted for /api/health and the alerts
+        $exceptions->report(function (\Throwable $e) {
+            \App\Support\Health::count('5xx');
+        });
+        $exceptions->render(function (\Illuminate\Http\Exceptions\ThrottleRequestsException $e) {
+            \App\Support\Health::count('429');
+
+            return null;
+        });
     })->create();

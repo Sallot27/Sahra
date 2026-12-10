@@ -258,4 +258,87 @@ class GameApiTest extends TestCase
         config(['sahra.maintenance' => true]);
         $this->get('https://sahra-staging-abc123.laravel.cloud/')->assertStatus(503);
     }
+
+    public function test_guessing_room_codes_locks_the_guesser_out(): void
+    {
+        $room = $this->postJson('/api/rooms')->assertCreated()->json();
+        for ($i = 0; $i < 20; $i++) {
+            $this->getJson('/api/rooms/ZZZ'.chr(65 + $i % 20))->assertNotFound();
+        }
+        // the 21st wrong try, and even the right code, are refused for a while; joining too
+        $this->getJson('/api/rooms/QQQQ')->assertStatus(429)->assertJson(['message' => 'too_many_wrong_codes']);
+        $this->getJson('/api/rooms/'.$room['code'])->assertStatus(429);
+        $this->joinAs($room['code'], $this->secret('guess'))->assertStatus(429);
+    }
+
+    public function test_a_phone_line_is_only_for_that_phone_and_the_big_screen(): void
+    {
+        $room = $this->postJson('/api/rooms')->assertCreated()->json();
+        $uid = substr(json_decode($this->joinAs($room['code'], $this->secret('mine'))->assertOk()->json('channel_data'), true)['user_id'], 2);
+        $line = fn (string $sk, ?string $token = null) => $this->postJson('/api/rooms/auth', [
+            'socket_id' => '1.2', 'channel_name' => "private-p.{$room['code']}.{$uid}", 'sk' => $this->secret($sk), 'host_token' => $token,
+        ]);
+
+        $ok = $line('mine')->assertOk()->json();
+        $this->assertSame('test-key:'.hash_hmac('sha256', "1.2:private-p.{$room['code']}.{$uid}", 'test-secret'), $ok['auth']);
+        $this->assertArrayNotHasKey('channel_data', $ok);
+        $line('someone-else')->assertForbidden();
+        $line('screen', $room['host_token'])->assertOk();
+
+        // a removed phone loses its line too
+        $this->postJson("/api/rooms/{$room['code']}/kick", ['host_token' => $room['host_token'], 'uid' => $uid])->assertOk();
+        $line('mine')->assertForbidden();
+    }
+
+    public function test_one_device_cannot_hammer_the_join_endpoint(): void
+    {
+        $room = $this->postJson('/api/rooms')->assertCreated()->json();
+        for ($i = 0; $i < 90; $i++) {
+            $this->joinAs($room['code'], $this->secret('loop'))->assertOk();
+        }
+        $this->joinAs($room['code'], $this->secret('loop'))->assertStatus(429);
+        // the rest of the house (same IP) can still join
+        $this->joinAs($room['code'], $this->secret('cousin'))->assertOk();
+    }
+
+    public function test_health_reports_each_part_and_counts_trouble(): void
+    {
+        config(['reverb.apps.apps.0.app_id' => '42', 'reverb.apps.apps.0.options.host' => 'ws.test', 'sahra.ws_daily_messages' => 1000]);
+        \Illuminate\Support\Facades\Http::fake(['ws.test*' => \Illuminate\Support\Facades\Http::response(['connections' => 7])]);
+
+        $h = $this->getJson('/api/health?ip=1')->assertOk()->json();
+        $this->assertSame('ok', $h['status']);
+        $this->assertTrue($h['checks']['database']['ok']);
+        $this->assertSame(7, $h['checks']['websockets']['connections']);
+        $this->assertArrayHasKey('you', $h);
+
+        // the big screens report the messages they used; past 70% of the day's allowance it warns
+        $room = $this->postJson('/api/rooms')->assertCreated()->json();
+        $this->postJson("/api/rooms/{$room['code']}/alive", ['host_token' => $room['host_token'], 'o' => 100, 'd' => 500, 'i' => 50])->assertOk();
+        $h = $this->getJson('/api/health')->assertOk()->json();
+        $this->assertSame(700, $h['checks']['messages_today']['used']);
+        $this->assertSame('degraded', $h['status']);
+    }
+
+    public function test_health_is_down_when_the_websocket_server_does_not_answer(): void
+    {
+        config(['reverb.apps.apps.0.app_id' => '42', 'reverb.apps.apps.0.options.host' => 'ws.test']);
+        \Illuminate\Support\Facades\Http::fake(['ws.test*' => \Illuminate\Support\Facades\Http::response('', 500)]);
+
+        $this->getJson('/api/health')->assertStatus(503)->assertJson(['status' => 'down']);
+    }
+
+    public function test_kicking_cuts_the_phones_connection(): void
+    {
+        config(['reverb.apps.apps.0.app_id' => '42', 'reverb.apps.apps.0.options.host' => 'ws.test']);
+        \Illuminate\Support\Facades\Http::fake(['ws.test*' => \Illuminate\Support\Facades\Http::response('{}', 200)]);
+        $room = $this->postJson('/api/rooms')->assertCreated()->json();
+        $uid = substr(json_decode($this->joinAs($room['code'], $this->secret('bye'))->assertOk()->json('channel_data'), true)['user_id'], 2);
+
+        $this->postJson("/api/rooms/{$room['code']}/kick", ['host_token' => $room['host_token'], 'uid' => $uid])->assertOk();
+
+        \Illuminate\Support\Facades\Http::assertSent(fn ($r) => $r->method() === 'POST'
+            && str_contains($r->url(), "/apps/42/users/p-{$uid}/terminate_connections")
+            && str_contains($r->url(), 'auth_signature='));
+    }
 }

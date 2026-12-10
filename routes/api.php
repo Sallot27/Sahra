@@ -7,6 +7,7 @@ use App\Http\Controllers\GameController;
 use App\Http\Controllers\RoomController;
 use Illuminate\Support\Facades\Route;
 
+Route::get('/health', \App\Http\Controllers\HealthController::class)->middleware('throttle:health');
 Route::get('/status', [GameController::class, 'status'])->middleware('throttle:status');
 Route::get('/content', [GameController::class, 'content'])->middleware('throttle:content');
 Route::post('/errors', [ErrorReportController::class, 'store'])->middleware('throttle:errors');

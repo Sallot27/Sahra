@@ -35,4 +35,17 @@ return [
     // production opened on the owner's word (Dec 7, 2026). To lock it again: ['sahra-production']
     'locked_hosts' => [],
     'maintenance' => filter_var(env('SAHRA_MAINTENANCE', false), FILTER_VALIDATE_BOOLEAN),
+
+    /*
+    | Capacity of the WebSocket plan (Laravel Cloud, Reverb). The 100-connection plan allows 200,000 messages a
+    | day, and every message delivered to a phone counts. /api/health warns at 70% and the alert fires at 90%.
+    */
+    'ws_max_connections' => (int) env('SAHRA_WS_MAX_CONNECTIONS', 100),
+    'ws_daily_messages' => (int) env('SAHRA_WS_DAILY_MESSAGES', 200000),
+
+    /*
+    | Where alerts go the moment something starts to break (a URL that takes a POST with the text, such as an
+    | ntfy.sh topic: https://ntfy.sh/<a long secret name>). Empty: alerts only show in /api/health and the logs.
+    */
+    'alert_webhook' => env('SAHRA_ALERT_WEBHOOK'),
 ];

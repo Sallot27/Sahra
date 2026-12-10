@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Health;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -34,6 +35,11 @@ class ErrorReportController extends Controller
             'build' => $data['v'] ?? null,
             'ua' => substr((string) $request->userAgent(), 0, 160),
         ]);
+
+        // the load test's own reports are not phones in trouble
+        if (! str_starts_with($data['m'], 'loadtest')) {
+            Health::count('client');
+        }
 
         return response()->json(['ok' => true], 202);
     }

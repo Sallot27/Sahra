@@ -305,7 +305,7 @@ async def house(a):
             await b.close()
 
         # the big screen's flood guard (the same rule the real big screen runs): a phone sending more than
-        # 40 messages in 5 seconds is removed from the room; the server then cuts its connection
+        # 80 messages in 5 seconds is removed from the room; the server then cuts its connection
         seen = {}
         kicked = {}
 
@@ -320,7 +320,7 @@ async def house(a):
             q.append(t)
             while q and q[0] < t - 5:
                 q.pop(0)
-            if len(q) > 40 and uid not in kicked and a.guard:
+            if len(q) > 80 and uid not in kicked and a.guard:
                 kicked[uid] = t
                 asyncio.get_event_loop().create_task(call(rec, s, "host", "kick", "POST", f"{base}/api/rooms/{code}/kick", json={"host_token": token, "uid": uid[2:]}))
 
@@ -393,8 +393,10 @@ async def attack(a):
             await asyncio.gather(*[auth() for _ in range(120)])
         for code, tok in tokens:
             await call(rec, s, "cleanup", "end", "DELETE", f"{base}/api/rooms/{code}", json={"host_token": tok})
-        st, h = await call(rec, s, "probe", "health", "GET", base + "/api/health")
-        rec.d["health"] = h if st == 200 else st
+        st, h = await call(rec, s, "probe", "health", "GET", base + "/api/health?ip=1")
+        rec.d["health"] = h if st in (200, 503) else st
+        st, h2 = await call(rec, s, "probe", "health", "GET", base + "/api/health?ip=1", headers={"X-Forwarded-For": "6.6.6.6"})
+        rec.d["seen_ip"] = [h.get("you") if isinstance(h, dict) else None, h2.get("you") if isinstance(h2, dict) else None]
     return rec
 
 

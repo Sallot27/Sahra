@@ -441,24 +441,33 @@ function openChannel(hostToken,sk){return new Promise((res,rej)=>{
     }},
   });
   let lastAuthErr=null;
+  // Reverb refuses new connections once the plan's limit is reached (4004): say so instead of waiting forever
+  pusher.connection.bind("error",err=>{const c=err&&err.data&&err.data.code;if(c===4004||c===4100){clearTimeout(t);rej("busy")}});
   const ch=pusher.subscribe("presence-room."+ST.code);
   const t=setTimeout(()=>{rej("timeout")},15000);
   ch.bind("pusher:subscription_succeeded",members=>{clearTimeout(t);res({ch,members})});
   ch.bind("pusher:subscription_error",st=>{clearTimeout(t);const c=(lastAuthErr&&lastAuthErr.status)||(st&&st.status);
-    rej(c===404?"nohost":c===409?"full":c===403?"kicked":c===422?"badname":"auth")});
+    rej(c===404?"nohost":c===409?"full":c===403?"kicked":c===422?"badname":c===429?"toomany":"auth")});
 })}
 // Small state objects, sent at most every 120 ms and re-sent every few seconds so late joiners catch up.
 // build() may be async (signing and encrypting); a send asked for while one is being built follows right after it.
-function makeSender(ch,event,build){
-  let timer=null,last=0,busy=false,again=false;
+function makeSender(ch,event,build,beat){
+  let timer=null,last=0,busy=false,again=false;const chan=()=>typeof ch==="function"?ch():ch;
   const flush=async()=>{timer=null;if(busy){again=true;return}busy=true;last=Date.now();
-    try{const d=await build();if(d){const bytes=new Blob([JSON.stringify(d)]).size;if(bytes>(CFG.debug?4000:9500))console.warn("sahra: message is large "+bytes);try{ch.trigger(event,d)}catch(e){}}}
+    try{const d=await build();if(d){const bytes=new Blob([JSON.stringify(d)]).size;if(bytes>(CFG.debug?4000:9500))console.warn("sahra: message is large "+bytes);try{if(chan().trigger(event,d)!==false)STATS.o++}catch(e){}}}
     catch(e){console.error("sahra send",e)}
     busy=false;if(again){again=false;send()}};
   const send=()=>{if(timer)return;const wait=Math.max(0,120-(Date.now()-last));timer=setTimeout(flush,wait)};
-  setInterval(send,3000);
+  setInterval(send,beat||3000);
   return send;
 }
+// WebSocket messages this screen used since its last check-in (the plan counts every delivery; see /api/health)
+const STATS={o:0,d:0,i:0};
+// A phone that floods the room (more than 80 messages in 5 seconds; a phone of ours sends at most ~40) is removed:
+// the server cuts its connection and it cannot come back to this room.
+const FLOOD={max:80,win:5000,seen:new Map(),out:new Set(),
+  hit(id){if(this.out.has(id))return false;const t=Date.now(),q=(this.seen.get(id)||[]).filter(x=>x>t-this.win);q.push(t);this.seen.set(id,q);
+    if(q.length>this.max){this.out.add(id);console.warn("sahra: flooding phone removed",id);try{kickPlayer(id)}catch(e){}reportError("flood guard removed a phone",{at:"guard"});return false}return true}};
 async function hostRoom(resume){
   let opened=null,saved=resume?savedHost():null;
   await loadKeys(true);
@@ -482,18 +491,28 @@ async function hostRoom(resume){
     for(const [id,obj] of Object.entries(priv)){const ek=keyOf.get(id);if(!ek||!obj)continue;
       const js=JSON.stringify(obj),c=sealed.get(id);if(c&&c.js===js&&c.ek===ek){x[id]=c.ct;continue}
       try{const ct=await SEC.seal(await SEC.sharedWith(KEYS.ek.priv,ek),obj);sealed.set(id,{js,ek,ct});x[id]=ct}catch(e){}}
+    pub.pc=1;STATS.d+=players.size;
     const body=JSON.stringify({p:pub,x}),zip=ZIP.ok&&[...players.values()].every(e=>e.presence.dz===1);
     const m=zip?"z"+await ZIP.pack(body):"j"+body;
-    return{m,s:await SEC.sign(KEYS.vk.priv,m)}});
-  ch.bind("pusher:member_added",m=>{meet(m);send();notify()});
-  ch.bind("pusher:member_removed",m=>{players.delete(m.id);keyOf.delete(m.id);sealed.delete(m.id);notify()});
+    return{m,s:await SEC.sign(KEYS.vk.priv,m)}},4000);
+  // each phone has its own line to this screen (private-p.CODE.id): its messages reach only the screen, not
+  // every other phone in the room, which saves most of the plan's daily messages
+  const lines=new Map();
+  const openLine=id=>{if(!/^p-[a-f0-9]{16}$/.test(id)||lines.has(id))return;const c=pusher.subscribe("private-p."+ST.code+"."+id.slice(2));lines.set(id,c);
+    c.bind("client-p",d=>{if(d&&d.from===id)onP(d,null)})};
+  const closeLine=id=>{const c=lines.get(id);if(c){try{pusher.unsubscribe(c.name)}catch(e){}lines.delete(id)}};
+  members.each(m=>{if(isPlayer(m))openLine(m.id)});
+  ch.bind("pusher:member_added",m=>{meet(m);if(isPlayer(m))openLine(m.id);send();notify()});
+  ch.bind("pusher:member_removed",m=>{players.delete(m.id);keyOf.delete(m.id);sealed.delete(m.id);closeLine(m.id);notify()});
   // only a phone's own messages count: encrypted with the key that phone shares with this screen
-  ch.bind("client-p",(d,meta)=>{if(!d||typeof d.from!=="string"||!d.from.startsWith("p-")||typeof d.c!=="string"||d.c.length>16000)return;
+  ch.bind("client-p",(d,meta)=>onP(d,meta));
+  function onP(d,meta){STATS.i++;if(!d||typeof d.from!=="string"||!d.from.startsWith("p-")||typeof d.c!=="string"||d.c.length>16000)return;
     if(meta&&meta.user_id&&meta.user_id!==d.from)return;
+    if(!FLOOD.hit(meta&&meta.user_id||d.from))return;
     const e=players.get(d.from),ek=keyOf.get(d.from);if(!e||!ek)return;
     SEC.sharedWith(KEYS.ek.priv,ek).then(k=>SEC.open(k,d.c)).then(o=>{
       if(!o||typeof o.q!=="number"||!o.p||typeof o.p!=="object"||o.q<=(lastQ.get(d.from)||0))return;
-      lastQ.set(d.from,o.q);Object.assign(e.presence,o.p);notify()}).catch(()=>{})});
+      lastQ.set(d.from,o.q);Object.assign(e.presence,o.p);notify()}).catch(()=>{})}
   return{
     peers:()=>[self,...players.values()],
     // the host sends its whole view each time: replace it so old fields never pile up
@@ -503,7 +522,7 @@ async function hostRoom(resume){
   };
 }
 async function playerRoom(){
-  await api("GET","/rooms/"+ST.code).catch(e=>{throw e.status===404?"nohost":"net"});
+  await api("GET","/rooms/"+ST.code).catch(e=>{throw e.status===404?"nohost":e.status===429?"toomany":"net"});
   await loadKeys(false);
   const sk=tabSecret();
   const {ch,members}=await openChannel(null,sk);
@@ -512,8 +531,13 @@ async function playerRoom(){
   const meetHost=m=>{if(m.info&&m.info.role==="host"&&typeof m.info.ek==="string"&&typeof m.info.vk==="string"){hosts.set(m.id,{ek:m.info.ek,vk:m.info.vk});host.peer=m.id;return true}return false};
   members.each(meetHost);
   let lostTimer=null,lastSq=0,lastVk="",chain=Promise.resolve();
-  const send=makeSender(ch,"client-p",async()=>{const h=hosts.get(host.peer);if(!h)return null;
-    return{from:self.peer,c:await SEC.seal(await SEC.sharedWith(KEYS.ek.priv,h.ek),{q:nextSeq(),p:self.presence})}});
+  // my own line to the big screen (when the screen offers it, "pc"); otherwise the room's channel
+  let line=null,lineOk=false;
+  if(/^p-[a-f0-9]{16}$/.test(self.peer)){line=pusher.subscribe("private-p."+ST.code+"."+self.peer.slice(2));
+    line.bind("pusher:subscription_succeeded",()=>{lineOk=true;send()});line.bind("pusher:subscription_error",()=>{lineOk=false})}
+  const via=()=>lineOk&&host.presence&&host.presence.pc===1?line:ch;
+  const send=makeSender(via,"client-p",async()=>{const h=hosts.get(host.peer);if(!h)return null;
+    return{from:self.peer,c:await SEC.seal(await SEC.sharedWith(KEYS.ek.priv,h.ek),{q:nextSeq(),p:self.presence})}},6000);
   // a message from the big screen counts only with the room screen's signature; my private part is opened with my key
   ch.bind("client-host",(d,meta)=>{if(meta&&meta.user_id&&!String(meta.user_id).startsWith("h-"))return;
     if(!d||typeof d.m!=="string"||typeof d.s!=="string"||d.m.length>200000)return;
@@ -529,10 +553,10 @@ async function playerRoom(){
       if(typeof mine==="string"){try{v={...v,...await SEC.open(await SEC.sharedWith(KEYS.ek.priv,h.ek),mine)}}catch(e){}}
       if(v.mk&&v.mi)MEDIA.set(v.mk,v.mi);delete v.mk;
       gotAt=Date.now();host.presence=v;notify()}).catch(()=>{})});
-  // the big screen re-sends at least every 3 s: a phone that hears nothing for 8 s has a slow link, so it drops
+  // the big screen re-sends at least every 4 s: a phone that hears nothing for 10 s has a slow link, so it drops
   // the heavy graphics (🐢 lite mode) to keep up, and says so
   let gotAt=Date.now();setInterval(()=>{if(!host.presence||document.hidden)return;const gap=Date.now()-gotAt;
-    if(gap>8000){ART.lite&&ART.lite("slow network");if(pusher&&pusher.connection.state==="connected")netBanner("slow")}else if($("netbar")&&pusher.connection.state==="connected")netBanner("connected")},2000);
+    if(gap>10000){ART.lite&&ART.lite("slow network");if(pusher&&pusher.connection.state==="connected")netBanner("slow")}else if($("netbar")&&pusher.connection.state==="connected")netBanner("connected")},2000);
   ch.bind("pusher:member_added",m=>{if(meetHost(m)){clearTimeout(lostTimer);lostTimer=null;send();onFound()}});
   ch.bind("pusher:member_removed",m=>{if(hosts.has(m.id)&&m.id!==host.peer)hosts.delete(m.id);if(m.id===host.peer&&!lostTimer)lostTimer=setTimeout(()=>onLost(),8000)});
   pusher.connection.bind("state_change",s=>{if(s.current==="connected")send()});
@@ -556,6 +580,8 @@ async function connect(asHost,resume){
     if(e==="badname")return"هذا الاسم غير مناسب 🙏 اختر اسم ثاني أو اضغط 🎲";
     if(e==="hostcode")return"رمز الشراء غير صحيح. تلقاه في صفحة التحميل بعد الشراء.";
     if(e==="timeout")return"الاتصال تأخر كثير. تأكد من الإنترنت وجرّب مرة ثانية.";
+    if(e==="busy")return"السيرفر زحمة الحين 🙏 جرّب بعد دقيقة.";
+    if(e==="toomany")return"جرّبت رموز كثيرة غلط 🙈 انتظر ١٠ دقايق وجرّب مرة ثانية.";
     if(e&&e.status===503)return"الموقع تحت الصيانة الحين، جرّب بعد شوي 🙏";
     return"تعذّر الاتصال. جرّب مرة ثانية.";
   }
@@ -718,7 +744,8 @@ function startHost(snap){
   room.presence({role:"host",code:ST.code}).catch(()=>{});
   setInterval(hostTick,250);hostTick();
   // the big screen checks in every minute: a room whose screen is gone for 15 minutes is deleted with its pictures
-  const alive=()=>{const h=HOSTSES;if(h)api("POST","/rooms/"+ST.code+"/alive",{host_token:h.t}).catch(e=>{if(e.status===404||e.status===403)roomGone()})};
+  const alive=()=>{const h=HOSTSES;if(!h)return;const st={o:STATS.o,d:STATS.d,i:STATS.i};STATS.o=STATS.d=STATS.i=0;
+    api("POST","/rooms/"+ST.code+"/alive",{host_token:h.t,...st}).catch(e=>{if(e.status===404||e.status===403)roomGone()})};
   setInterval(alive,60*1000);alive();
   wakeLock();
 }

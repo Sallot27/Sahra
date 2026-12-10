@@ -5,7 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\Avatar;
 use App\Models\Room;
 use App\Support\Profanity;
+use App\Support\Health;
 use App\Support\Reverb;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -53,11 +56,15 @@ class RoomController extends Controller
             $existing?->delete(); // an old room goes with its pictures and drawings
 
             $token = Str::random(48);
-            Room::create([
-                'code' => $code,
-                'host_token_hash' => hash('sha256', $token),
-                'last_active_at' => now(),
-            ]);
+            try {
+                Room::create([
+                    'code' => $code,
+                    'host_token_hash' => hash('sha256', $token),
+                    'last_active_at' => now(),
+                ]);
+            } catch (UniqueConstraintViolationException) {
+                continue; // two screens drew the same code in the same instant: draw again
+            }
 
             return response()->json(['code' => $code, 'host_token' => $token], 201);
         }
@@ -65,13 +72,41 @@ class RoomController extends Controller
         return response()->json(['message' => 'no_free_code'], 503);
     }
 
-    /** A phone checks the code before connecting. */
-    public function show(string $code): JsonResponse
+    /**
+     * Guessing codes: 20 wrong codes from one address lock that address out of joining for 10 minutes.
+     * (24⁴ ≈ 330,000 codes; at 20 tries per 10 minutes, finding somebody's room by luck takes years.)
+     */
+    private const WRONG_CODES = 20;
+
+    private function tooManyWrongCodes(Request $request): ?JsonResponse
     {
+        if (RateLimiter::tooManyAttempts('miss|'.$request->ip(), self::WRONG_CODES)) {
+            Health::count('429');
+
+            return response()->json(['message' => 'too_many_wrong_codes', 'retry_after' => RateLimiter::availableIn('miss|'.$request->ip())], 429);
+        }
+
+        return null;
+    }
+
+    private function wrongCode(Request $request): JsonResponse
+    {
+        RateLimiter::hit('miss|'.$request->ip(), 600);
+        Health::count('miss');
+
+        return response()->json(['message' => 'room_not_found'], 404);
+    }
+
+    /** A phone checks the code before connecting. */
+    public function show(Request $request, string $code): JsonResponse
+    {
+        if ($stop = $this->tooManyWrongCodes($request)) {
+            return $stop;
+        }
         $room = Room::open($code);
 
         if (! $room) {
-            return response()->json(['message' => 'room_not_found'], 404);
+            return $this->wrongCode($request);
         }
 
         return response()->json(['code' => $room->code]);
@@ -113,6 +148,8 @@ class RoomController extends Controller
         }
         $room->forceFill(['kicked' => $kicked])->save();
         Avatar::where('room_code', $room->code)->where('owner', $data['uid'])->delete();
+        // and the phone is cut off right away (not only refused next time)
+        Reverb::terminate('p-'.$data['uid']);
 
         return response()->json(['ok' => true]);
     }
@@ -128,6 +165,16 @@ class RoomController extends Controller
 
         $room->forceFill(['last_active_at' => now()])->save();
 
+        // the screen tells how many WebSocket messages its room used since the last check-in
+        $used = 0;
+        foreach (['o', 'd', 'i'] as $k) {
+            $n = $request->input($k);
+            if (is_int($n) && $n >= 0 && $n <= 200000) {
+                $used += $k === 'i' ? 2 * $n : $n;
+            }
+        }
+        Health::addMessages($used);
+
         return response()->json(['ok' => true]);
     }
 
@@ -141,23 +188,42 @@ class RoomController extends Controller
     {
         $data = $request->validate([
             'socket_id' => ['required', 'string', 'regex:/^\d+\.\d+$/'],
-            'channel_name' => ['required', 'string', 'regex:/^presence-room\.[A-Z]{4}$/'],
+            // the room's shared channel, or one phone's own line to the big screen
+            'channel_name' => ['required', 'string', 'regex:/^(presence-room\.[A-Z]{4}|private-p\.[A-Z]{4}\.[a-f0-9]{16})$/'],
             'sk' => ['required', 'string', self::SECRET],
             'name' => ['nullable', 'string', 'max:14'],
             'host_token' => ['nullable', 'string', 'max:64'],
-            'ek' => ['required', 'string', self::PUBKEY],  // key exchange (ECDH)
+            'ek' => ['nullable', 'string', self::PUBKEY],  // key exchange (ECDH)
             'vk' => ['nullable', 'string', self::PUBKEY],  // the big screen's signing key (ECDSA)
         ]);
 
-        $code = substr($data['channel_name'], strlen('presence-room.'));
+        if ($stop = $this->tooManyWrongCodes($request)) {
+            return $stop;
+        }
+        $private = str_starts_with($data['channel_name'], 'private-p.');
+        $code = substr($data['channel_name'], $private ? strlen('private-p.') : strlen('presence-room.'), 4);
         $room = Room::open($code);
 
         if (! $room) {
-            return response()->json(['message' => 'room_not_found'], 404);
+            return $this->wrongCode($request);
         }
 
         $isHost = $room->checkHostToken($data['host_token'] ?? null);
         $uid = $room->memberId($data['sk']);
+
+        if ($private) {
+            // a phone's line: only that phone and the room's big screen may listen and talk on it
+            $owner = substr($data['channel_name'], -16);
+            if (! $isHost && ($owner !== $uid || $room->isKicked($uid))) {
+                return response()->json(['message' => 'forbidden'], 403);
+            }
+
+            return response()->json(Reverb::privateAuth($data['socket_id'], $data['channel_name']));
+        }
+
+        if (empty($data['ek'])) {
+            return response()->json(['message' => 'key_required'], 422);
+        }
         $userId = ($isHost ? 'h-' : 'p-').$uid;
 
         if ($isHost && empty($data['vk'])) {

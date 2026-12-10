@@ -84,4 +84,63 @@ class Reverb
             return null;
         }
     }
+
+    /** Signs a private-channel subscription: auth = key:HMAC_SHA256(secret, "socket_id:channel"). */
+    public static function privateAuth(string $socketId, string $channel): array
+    {
+        $key = (string) config('reverb.apps.apps.0.key');
+        $secret = (string) config('reverb.apps.apps.0.secret');
+
+        return ['auth' => $key.':'.hash_hmac('sha256', "{$socketId}:{$channel}", $secret)];
+    }
+
+    /** A signed call to Reverb's HTTP API (the Pusher API). Returns the response or null. */
+    private static function api(string $method, string $path, ?array $body = null): ?\Illuminate\Http\Client\Response
+    {
+        $appId = (string) config('reverb.apps.apps.0.app_id');
+        $host = (string) config('reverb.apps.apps.0.options.host');
+        if ($appId === '' || $host === '' || ! self::configured()) {
+            return null;
+        }
+        $scheme = (string) config('reverb.apps.apps.0.options.scheme', 'https');
+        $port = (int) config('reverb.apps.apps.0.options.port', 443);
+        $path = "/apps/{$appId}".$path;
+        $json = $body === null ? '' : json_encode($body);
+        $query = [
+            'auth_key' => (string) config('reverb.apps.apps.0.key'),
+            'auth_timestamp' => (string) time(),
+            'auth_version' => '1.0',
+        ];
+        if ($json !== '') {
+            $query['body_md5'] = md5($json);
+        }
+        ksort($query);
+        $qs = http_build_query($query);
+        $query['auth_signature'] = hash_hmac('sha256', "{$method}\n{$path}\n{$qs}", (string) config('reverb.apps.apps.0.secret'));
+        $url = "{$scheme}://{$host}:{$port}{$path}?".http_build_query($query);
+
+        try {
+            $req = Http::timeout(2);
+
+            return $method === 'GET' ? $req->get($url) : $req->withBody($json, 'application/json')->post($url);
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /** How many connections the app has right now (null when Reverb cannot be asked). */
+    public static function connections(): ?int
+    {
+        $res = self::api('GET', '/connections');
+
+        return $res && $res->ok() && is_numeric($res->json('connections')) ? (int) $res->json('connections') : null;
+    }
+
+    /** Cuts every connection of one member (a removed or misbehaving phone). */
+    public static function terminate(string $userId): bool
+    {
+        $res = self::api('POST', '/users/'.rawurlencode($userId).'/terminate_connections', []);
+
+        return (bool) ($res && $res->successful());
+    }
 }

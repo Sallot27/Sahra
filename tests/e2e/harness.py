@@ -27,6 +27,7 @@ MOCK_PUSHER = r"""
       const auth=p.opts.channelAuthorization.customHandler;
       auth({socketId:"1.1",channelName:name},(err,data)=>{
         if(err){setTimeout(()=>this.emit("pusher:subscription_error",{status:err.status||500}),0);return}
+        if(name.startsWith("private-")){this.priv=true;this.me={id:"~"+Math.random()};setTimeout(()=>this.emit("pusher:subscription_succeeded",{}),100);return}
         const cd=JSON.parse(data.channel_data);this.me={id:cd.user_id,info:cd.user_info};this.members.set(this.me.id,this.me.info);
         this.bc.postMessage({t:"join",id:this.me.id,info:this.me.info});
         addEventListener("pagehide",()=>this.bc.postMessage({t:"leave",id:this.me.id}));
@@ -37,15 +38,16 @@ MOCK_PUSHER = r"""
       if(m.t==="join"){const isNew=!this.members.has(m.id);this.members.set(m.id,m.info);this.bc.postMessage({t:"here",id:this.me.id,info:this.me.info,to:m.id});if(isNew)this.emit("pusher:member_added",{id:m.id,info:m.info})}
       else if(m.t==="here"){if(m.to!==this.me.id)return;if(!this.members.has(m.id)){this.members.set(m.id,m.info);this.emit("pusher:member_added",{id:m.id,info:m.info})}}
       else if(m.t==="leave"){if(this.members.delete(m.id))this.emit("pusher:member_removed",{id:m.id})}
-      else if(m.t==="ev"){this.emit(m.ev,m.data,{user_id:m.from})}}
+      else if(m.t==="ev"){window.__recv=(window.__recv||0)+1;this.emit(m.ev,m.data,this.priv?{}:{user_id:m.from})}}
     bind(ev,fn){(this.h[ev]=this.h[ev]||[]).push(fn)}
     emit(ev,d,meta){(this.h[ev]||[]).forEach(f=>{try{f(d,meta)}catch(e){console.error(e)}})}
     // like Reverb: the event's data goes through PHP json_decode(assoc)+json_encode, so an empty {} comes back as []
     // and {"0":..,"1":..} as a list; and like Reverb's default, a message over 10 KB closes the connection
     trigger(ev,data){const raw=JSON.stringify(data);if(new Blob([raw]).size>10000){console.error("too big for Reverb",ev,raw.length);return}
-      this.bc.postMessage({t:"ev",ev,data:phpish(JSON.parse(raw)),from:this.me&&this.me.id})}
+      if(!this.me)return false;window.__sent=(window.__sent||0)+1;
+      this.bc.postMessage({t:"ev",ev,data:phpish(JSON.parse(raw)),from:this.me&&this.me.id});return true}
   }
-  window.Pusher=class{constructor(key,opts){this.opts=opts;this.connection={bind(){}}}subscribe(n){return new Ch(this,n)}disconnect(){}};
+  window.Pusher=class{constructor(key,opts){this.opts=opts;this.connection={bind(){}}}subscribe(n){const c=new Ch(this,n);(this.chs=this.chs||{})[n]=c;return c}unsubscribe(n){const c=this.chs&&this.chs[n];if(c){c.bc.close();delete this.chs[n]}}disconnect(){}};
 })();
 """
 
@@ -96,6 +98,13 @@ class Harness:
         if path == "/rooms" and method == "POST":
             code = "".join(random.choice("ABCDEFGHJKLMNPQRSTUVWXYZ") for _ in range(4)); tok = secrets.token_hex(8)
             self.rooms[code] = tok; return 201, {"code": code, "host_token": tok}
+        if path == "/rooms/auth" and body["channel_name"].startswith("private-p."):
+            _, code, owner = body["channel_name"].split(".")
+            if code not in self.rooms: return 404, {"message": "room_not_found"}
+            uid = hashlib.sha256((code + "|" + body["sk"]).encode()).hexdigest()[:16]
+            if body.get("host_token") != self.rooms[code] and uid != owner: return 403, {"message": "forbidden"}
+            self.lines = getattr(self, "lines", 0) + 1
+            return 200, {"auth": "k:x"}
         if path == "/rooms/auth":
             code = body["channel_name"].split(".", 1)[1]
             if code not in self.rooms: return 404, {"message": "room_not_found"}
