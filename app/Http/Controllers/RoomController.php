@@ -8,6 +8,7 @@ use App\Support\Profanity;
 use App\Support\Health;
 use App\Support\Reverb;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -78,20 +79,32 @@ class RoomController extends Controller
      */
     private const WRONG_CODES = 20;
 
-    private function tooManyWrongCodes(Request $request): ?JsonResponse
+    /**
+     * Every lookup takes a ticket first (one atomic increment), so a burst of guesses fired at the same instant
+     * cannot slip past the limit together; a right code gives its ticket back.
+     */
+    private function takeTicket(Request $request): ?JsonResponse
     {
-        if (RateLimiter::tooManyAttempts('miss|'.$request->ip(), self::WRONG_CODES)) {
+        $key = 'miss|'.$request->ip();
+        if (RateLimiter::hit($key, 600) > self::WRONG_CODES) {
             Health::count('429');
 
-            return response()->json(['message' => 'too_many_wrong_codes', 'retry_after' => RateLimiter::availableIn('miss|'.$request->ip())], 429);
+            return response()->json(['message' => 'too_many_wrong_codes', 'retry_after' => RateLimiter::availableIn($key)], 429);
         }
 
         return null;
     }
 
-    private function wrongCode(Request $request): JsonResponse
+    private function giveTicketBack(Request $request): void
     {
-        RateLimiter::hit('miss|'.$request->ip(), 600);
+        try {
+            Cache::decrement('miss|'.$request->ip());
+        } catch (\Throwable) {
+        }
+    }
+
+    private function wrongCode(): JsonResponse
+    {
         Health::count('miss');
 
         return response()->json(['message' => 'room_not_found'], 404);
@@ -100,14 +113,15 @@ class RoomController extends Controller
     /** A phone checks the code before connecting. */
     public function show(Request $request, string $code): JsonResponse
     {
-        if ($stop = $this->tooManyWrongCodes($request)) {
+        if ($stop = $this->takeTicket($request)) {
             return $stop;
         }
         $room = Room::open($code);
 
         if (! $room) {
-            return $this->wrongCode($request);
+            return $this->wrongCode();
         }
+        $this->giveTicketBack($request);
 
         return response()->json(['code' => $room->code]);
     }
@@ -197,7 +211,7 @@ class RoomController extends Controller
             'vk' => ['nullable', 'string', self::PUBKEY],  // the big screen's signing key (ECDSA)
         ]);
 
-        if ($stop = $this->tooManyWrongCodes($request)) {
+        if ($stop = $this->takeTicket($request)) {
             return $stop;
         }
         $private = str_starts_with($data['channel_name'], 'private-p.');
@@ -205,8 +219,9 @@ class RoomController extends Controller
         $room = Room::open($code);
 
         if (! $room) {
-            return $this->wrongCode($request);
+            return $this->wrongCode();
         }
+        $this->giveTicketBack($request);
 
         $isHost = $room->checkHostToken($data['host_token'] ?? null);
         $uid = $room->memberId($data['sk']);

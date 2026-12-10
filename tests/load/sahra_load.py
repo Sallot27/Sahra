@@ -352,6 +352,21 @@ async def attack(a):
         if a.start:
             await asyncio.sleep(max(0, a.start - now() + 10))
 
+        tokens = []
+        # 4) one device asking to join over and over (same secret, own room)
+        if True:
+            st0, r0 = await call(rec, s, "create", "own", "POST", base + "/api/rooms")
+            code, tok = (r0["code"], r0["host_token"]) if st0 == 201 else ("AAAA", "")
+            if st0 == 201:
+                tokens.append((code, tok))
+            me = sk()
+
+            async def auth():
+                await call(rec, s, "auth", "auth", "POST", base + "/api/rooms/auth",
+                           json={"socket_id": f"{random.randint(1, 10**9)}.{random.randint(1, 10**9)}", "channel_name": "presence-room." + code,
+                                 "sk": me, "name": "x", "host_token": None, "ek": b64key()})
+
+            await asyncio.gather(*[auth() for _ in range(120)])
         # 1) can a client pretend to be many IPs? (X-Forwarded-For) — 12 error reports, limit is 6 a minute
         res = []
         for i in range(12):
@@ -359,6 +374,15 @@ async def attack(a):
                                json={"m": "loadtest spoof check", "at": "x"}, headers={"X-Forwarded-For": f"10.{i}.{i}.{i}", "Content-Type": "application/json"})
             res.append(st)
         rec.d["xff"] = res
+
+        # 3) opening rooms in a loop
+
+        async def mk():
+            st, r = await call(rec, s, "create", "create", "POST", base + "/api/rooms")
+            if st == 201:
+                tokens.append((r["code"], r["host_token"]))
+
+        await asyncio.gather(*[mk() for _ in range(40)])
 
         # 2) guessing room codes: 200 random codes, 20 at a time
         sem = asyncio.Semaphore(20)
@@ -370,27 +394,6 @@ async def attack(a):
 
         await asyncio.gather(*[guess() for _ in range(200)])
 
-        # 3) opening rooms in a loop
-        tokens = []
-
-        async def mk():
-            st, r = await call(rec, s, "create", "create", "POST", base + "/api/rooms")
-            if st == 201:
-                tokens.append((r["code"], r["host_token"]))
-
-        await asyncio.gather(*[mk() for _ in range(40)])
-
-        # 4) one device asking to join over and over (same secret, own room)
-        if tokens:
-            code, tok = tokens[0]
-            me = sk()
-
-            async def auth():
-                await call(rec, s, "auth", "auth", "POST", base + "/api/rooms/auth",
-                           json={"socket_id": f"{random.randint(1, 10**9)}.{random.randint(1, 10**9)}", "channel_name": "presence-room." + code,
-                                 "sk": me, "name": "x", "host_token": None, "ek": b64key()})
-
-            await asyncio.gather(*[auth() for _ in range(120)])
         for code, tok in tokens:
             await call(rec, s, "cleanup", "end", "DELETE", f"{base}/api/rooms/{code}", json={"host_token": tok})
         st, h = await call(rec, s, "probe", "health", "GET", base + "/api/health?ip=1")

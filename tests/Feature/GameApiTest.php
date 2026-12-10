@@ -341,4 +341,12 @@ class GameApiTest extends TestCase
             && str_contains($r->url(), "/apps/42/users/p-{$uid}/terminate_connections")
             && str_contains($r->url(), 'auth_signature='));
     }
+
+    public function test_opening_rooms_in_a_loop_is_stopped(): void
+    {
+        for ($i = 0; $i < 10; $i++) {
+            $this->postJson('/api/rooms')->assertCreated();
+        }
+        $this->postJson('/api/rooms')->assertStatus(429)->assertHeader('Retry-After');
+    }
 }

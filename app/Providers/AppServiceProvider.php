@@ -39,8 +39,9 @@ class AppServiceProvider extends ServiceProvider
             'avatar-up' => 60,
             'avatar-get' => 2400,
         ];
-        // Ceilings for everybody together: a crowd of machines on many IPs still cannot flood the database.
-        $global = ['room-create' => 600, 'errors' => 300, 'room-auth' => 6000, 'room-read' => 3000];
+        // Ceilings for everybody together, only where requests are rare (a shared counter is one hot row:
+        // putting one on joining would make a crowd of 100 phones queue behind each other).
+        $global = ['room-create' => 600, 'errors' => 300];
         // And one device (its secret) asking to join over and over is stopped even when its house shares an IP.
         $perDevice = ['room-auth' => 90];
 
