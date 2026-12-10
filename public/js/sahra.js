@@ -500,27 +500,28 @@ async function hostRoom(resume){
     return{m,s:await SEC.sign(KEYS.vk.priv,m)}},4000);
   // each phone has its own line to this screen (private-p.CODE.id): its messages reach only the screen, not
   // every other phone in the room, which saves most of the plan's daily messages
-  const lines=new Map(),lineUp=new Set();
+  const lines=new Map(),lineUsed=new Set();
   const openLine=id=>{if(!/^p-[a-f0-9]{16}$/.test(id)||lines.has(id))return;const c=pusher.subscribe("private-p."+ST.code+"."+id.slice(2));lines.set(id,c);
-    c.bind("pusher:subscription_succeeded",()=>lineUp.add(id));
     c.bind("client-p",d=>{if(d&&d.from===id)onP(d,{user_id:id},true)})};
-  const closeLine=id=>{const c=lines.get(id);if(c){try{pusher.unsubscribe(c.name)}catch(e){}lines.delete(id);lineUp.delete(id)}};
+  const closeLine=id=>{const c=lines.get(id);if(c){try{pusher.unsubscribe(c.name)}catch(e){}lines.delete(id);lineUsed.delete(id)}};
   members.each(m=>{if(isPlayer(m))openLine(m.id)});
-  ch.bind("pusher:member_added",m=>{meet(m);if(isPlayer(m))openLine(m.id);send();notify()});
+  ch.bind("pusher:member_added",m=>{meet(m);if(isPlayer(m)){lineUsed.delete(m.id);openLine(m.id)}send();notify()});
   ch.bind("pusher:member_removed",m=>{players.delete(m.id);keyOf.delete(m.id);sealed.delete(m.id);closeLine(m.id);notify()});
   // only a phone's own messages count: encrypted with the key that phone shares with this screen
   ch.bind("client-p",(d,meta)=>onP(d,meta));
   // the sender is known for sure on a phone's own line (only that phone can talk there) and when the server
   // stamps it; otherwise only a message that opens with that phone's key proves who sent it
   // anyone who knows the room code can throw messages into the room's channel (the WebSocket server lets
-  // them): once a phone's own line is open, its messages only count from there, so junk costs nothing
+  // them): once a phone has spoken on its own line, its messages only count from there, so junk costs nothing
+  // (a phone whose line never opens keeps using the room's channel)
   function onP(d,meta,onLine){STATS.i++;if(!d||typeof d.from!=="string"||!d.from.startsWith("p-")||typeof d.c!=="string"||d.c.length>16000)return;
-    if(!onLine&&lineUp.has(d.from))return;
+    if(!onLine&&lineUsed.has(d.from))return;
     const who=meta&&meta.user_id;if(who&&who!==d.from)return;
     if(who?!FLOOD.hit(who):FLOOD.out.has(d.from)||JUNK.over())return;
     const e=players.get(d.from),ek=keyOf.get(d.from);if(!e||!ek){JUNK.add();return}
     SEC.sharedWith(KEYS.ek.priv,ek).then(k=>SEC.open(k,d.c)).then(o=>{
       if(!who&&!FLOOD.hit(d.from))return;
+      if(onLine)lineUsed.add(d.from);
       if(!o||typeof o.q!=="number"||!o.p||typeof o.p!=="object"||o.q<=(lastQ.get(d.from)||0))return;
       lastQ.set(d.from,o.q);Object.assign(e.presence,o.p);notify()}).catch(()=>JUNK.add())}
   return{
