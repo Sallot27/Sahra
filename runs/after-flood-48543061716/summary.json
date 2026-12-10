@@ -1,0 +1,173 @@
+{
+ "run": "after-flood-48543061716",
+ "houses": 5,
+ "http": {
+  "page": {
+   "n": 45,
+   "ok": 45,
+   "codes": {
+    "200": 45
+   },
+   "p50": 279.8,
+   "p95": 645.9
+  },
+  "create": {
+   "n": 5,
+   "ok": 5,
+   "codes": {
+    "201": 5
+   },
+   "p50": 248.5,
+   "p95": 374.2
+  },
+  "auth": {
+   "n": 126,
+   "ok": 126,
+   "codes": {
+    "200": 126
+   },
+   "p50": 382.8,
+   "p95": 1637.0
+  },
+  "check": {
+   "n": 40,
+   "ok": 40,
+   "codes": {
+    "200": 40
+   },
+   "p50": 490.0,
+   "p95": 2299.0
+  },
+  "end": {
+   "n": 5,
+   "ok": 5,
+   "codes": {
+    "200": 5
+   },
+   "p50": 107.5,
+   "p95": 220.2
+  }
+ },
+ "ws_connect": {
+  "tried": 46,
+  "ok": 46,
+  "refused_full": 0,
+  "p50": 193,
+  "p95": 290
+ },
+ "ws_subscribe": {
+  "presence-room": {
+   "tried": 46,
+   "ok": 46,
+   "p50": 101
+  },
+  "private-p": {
+   "tried": 80,
+   "ok": 80,
+   "p50": 101
+  }
+ },
+ "delivery_ms": {
+  "n": 1600,
+  "p50": 27.7,
+  "p95": 78.3,
+  "p99": 80.7,
+  "max": 476.3
+ },
+ "per_phone_received": {
+  "phones": 40,
+  "from_screen": 40,
+  "from_other_phones": 39.4
+ },
+ "joined": [
+  8,
+  8,
+  8,
+  8,
+  8
+ ],
+ "private_lines": [
+  8,
+  8,
+  8,
+  8,
+  8
+ ],
+ "flood": {
+  "sent": 197,
+  "kicked_after_s": null,
+  "cut_off_after_kick_s": null,
+  "closed": null,
+  "errors": []
+ },
+ "attack": {
+  "xff_spoof_statuses": [
+   202,
+   202,
+   202,
+   202,
+   202,
+   202,
+   429,
+   429,
+   429,
+   429,
+   429,
+   429
+  ],
+  "guess": {
+   "tries": 200,
+   "404": 23,
+   "429": 177,
+   "first_429_at": 24
+  },
+  "create": {
+   "201": 9,
+   "429": 31
+  },
+  "same_device_auth": {
+   "200": 90,
+   "429": 30
+  },
+  "health": {
+   "status": "degraded",
+   "problems": [],
+   "warnings": [
+    "429: 484 في آخر ٥ دقايق"
+   ],
+   "checks": {
+    "database": {
+     "ok": true,
+     "ms": 3
+    },
+    "cache": {
+     "ok": true
+    },
+    "websockets": {
+     "ok": true,
+     "ms": 72,
+     "connections": 46,
+     "max": 100
+    },
+    "messages_today": {
+     "used": 0,
+     "cap": 200000,
+     "percent": 0
+    },
+    "last_5_minutes": {
+     "5xx": 0,
+     "client": 0,
+     "429": 484,
+     "miss": 50
+    },
+    "rooms_open": 5
+   },
+   "at": "2026-12-10T12:14:53+00:00",
+   "you": "3.41.210.135"
+  },
+  "seen_ip": [
+   "3.41.210.135",
+   "3.41.210.135"
+  ]
+ }
+}
