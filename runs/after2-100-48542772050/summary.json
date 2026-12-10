@@ -1,0 +1,164 @@
+{
+ "run": "after2-100-48542772050",
+ "houses": 5,
+ "http": {
+  "page": {
+   "n": 100,
+   "ok": 100,
+   "codes": {
+    "200": 100
+   },
+   "p50": 748.6,
+   "p95": 1377.1
+  },
+  "create": {
+   "n": 5,
+   "ok": 5,
+   "codes": {
+    "201": 5
+   },
+   "p50": 598.8,
+   "p95": 915.6
+  },
+  "auth": {
+   "n": 140,
+   "ok": 140,
+   "codes": {
+    "200": 140
+   },
+   "p50": 2050.1,
+   "p95": 3769.5
+  },
+  "check": {
+   "n": 95,
+   "ok": 95,
+   "codes": {
+    "200": 95
+   },
+   "p50": 778.9,
+   "p95": 4938.0
+  },
+  "end": {
+   "n": 5,
+   "ok": 5,
+   "codes": {
+    "200": 5
+   },
+   "p50": 134.2,
+   "p95": 368.2
+  }
+ },
+ "ws_connect": {
+  "tried": 101,
+  "ok": 50,
+  "refused_full": 51,
+  "p50": 173,
+  "p95": 218
+ },
+ "ws_subscribe": {
+  "presence-room": {
+   "tried": 50,
+   "ok": 50,
+   "p50": 101
+  },
+  "private-p": {
+   "tried": 90,
+   "ok": 90,
+   "p50": 101
+  }
+ },
+ "delivery_ms": {
+  "n": 1800,
+  "p50": 21.8,
+  "p95": 34.9,
+  "p99": 37.3,
+  "max": 275.8
+ },
+ "per_phone_received": {
+  "phones": 45,
+  "from_screen": 40,
+  "from_other_phones": 0
+ },
+ "joined": [
+  0,
+  8,
+  0,
+  19,
+  18
+ ],
+ "private_lines": [
+  null,
+  8,
+  null,
+  19,
+  18
+ ],
+ "attack": {
+  "xff_spoof_statuses": [
+   202,
+   202,
+   202,
+   202,
+   202,
+   202,
+   429,
+   429,
+   429,
+   429,
+   429,
+   429
+  ],
+  "guess": {
+   "tries": 200,
+   "404": 27,
+   "429": 173,
+   "first_429_at": 28
+  },
+  "create": {
+   "201": 9,
+   "429": 31
+  },
+  "same_device_auth": {
+   "200": 90,
+   "429": 30
+  },
+  "health": {
+   "status": "ok",
+   "problems": [],
+   "warnings": [],
+   "checks": {
+    "database": {
+     "ok": true,
+     "ms": 2
+    },
+    "cache": {
+     "ok": true
+    },
+    "websockets": {
+     "ok": true,
+     "ms": 106,
+     "connections": 50,
+     "max": 100
+    },
+    "messages_today": {
+     "used": 0,
+     "cap": 200000,
+     "percent": 0
+    },
+    "last_5_minutes": {
+     "5xx": 0,
+     "client": 0,
+     "429": 240,
+     "miss": 27
+    },
+    "rooms_open": 5
+   },
+   "at": "2026-12-10T12:12:12+00:00",
+   "you": "104.40.47.148"
+  },
+  "seen_ip": [
+   "104.40.47.148",
+   "104.40.47.148"
+  ]
+ }
+}
