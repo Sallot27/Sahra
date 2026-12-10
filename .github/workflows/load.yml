@@ -1,0 +1,72 @@
+# 100 people at once: five houses of 20 (one big screen + 19 phones each) on five machines with their own IPs,
+# all starting in the same second, plus an attacker on a sixth machine. Push to the "loadtest" branch to run;
+# settings come from tests/load/run.env. Results are pushed to the "reports" branch.
+name: load
+on:
+  push:
+    branches: [loadtest]
+permissions:
+  contents: write
+concurrency: load
+jobs:
+  prep:
+    runs-on: ubuntu-latest
+    outputs:
+      start: ${{ steps.t.outputs.start }}
+    steps:
+      - id: t
+        run: echo "start=$(( $(date +%s) + 90 ))" >> "$GITHUB_OUTPUT"
+  house:
+    needs: prep
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install aiohttp==3.10.10
+      - name: house ${{ matrix.n }}
+        run: |
+          set -a; . tests/load/run.env; set +a
+          FLAGS=""
+          [ "$PRIVATE" = 1 ] && FLAGS="$FLAGS --private"
+          [ "$GUARD" = 1 ] && FLAGS="$FLAGS --guard"
+          [ "${{ matrix.n }}" = 1 ] && FLAGS="$FLAGS --flooder"
+          curl -s https://api.ipify.org > ip.txt || true
+          python tests/load/sahra_load.py house --base "$BASE" --players "$PLAYERS" --seconds "$SECONDS_" \
+            --start ${{ needs.prep.outputs.start }} --label house${{ matrix.n }} --out house${{ matrix.n }}.json $FLAGS
+      - uses: actions/upload-artifact@v4
+        with: { name: house${{ matrix.n }}, path: house${{ matrix.n }}.json }
+  attack:
+    needs: prep
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install aiohttp==3.10.10
+      - run: |
+          set -a; . tests/load/run.env; set +a
+          python tests/load/sahra_load.py attack --base "$BASE" --start ${{ needs.prep.outputs.start }} --out attack.json
+      - uses: actions/upload-artifact@v4
+        with: { name: attack, path: attack.json }
+  collect:
+    needs: [house, attack]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: out }
+      - run: |
+          set -a; . tests/load/run.env; set +a
+          dir="runs/${LABEL}-${GITHUB_RUN_ID}"
+          git fetch origin reports || true
+          git checkout -B reports origin/reports 2>/dev/null || git checkout --orphan reports
+          git rm -rq --cached . 2>/dev/null || true
+          mkdir -p "$dir" && cp out/*/*.json "$dir"/ && cp tests/load/run.env "$dir"/
+          git config user.name "sahra-loadtest"; git config user.email "loadtest@users.noreply.github.com"
+          git add "$dir" && git commit -qm "load test: $LABEL" && git push -q origin reports
