@@ -71,9 +71,8 @@ jobs:
       - run: |
           set -a; . tests/load/run.env; set +a
           dir="runs/${LABEL}-${GITHUB_RUN_ID}"
-          git fetch origin reports || true
-          git checkout -B reports origin/reports 2>/dev/null || git checkout --orphan reports
-          git rm -rq --cached . 2>/dev/null || true
-          mkdir -p "$dir" && cp out/*/*.json "$dir"/ && cp tests/load/run.env "$dir"/
-          git config user.name "sahra-loadtest"; git config user.email "loadtest@users.noreply.github.com"
-          git add "$dir" && git commit -qm "load test: $LABEL" && git push -q origin reports
+          git config --global user.name "sahra-loadtest"; git config --global user.email "loadtest@users.noreply.github.com"
+          if git fetch -q origin reports:reports; then git worktree add -q rep reports; else git worktree add -q --detach rep && (cd rep && git checkout -q --orphan reports && git rm -rqf .); fi
+          mkdir -p "rep/$dir" && cp out/*/*.json "rep/$dir"/ && cp tests/load/run.env "rep/$dir"/
+          python3 tests/load/summarize.py "rep/$dir" > "rep/$dir/summary.json" || true
+          cd rep && git add "$dir" && git commit -qm "load test: $LABEL" && git push -q origin reports
