@@ -63,7 +63,9 @@ async def main():
         # flooding on its own line gets the phone removed
         await h.phones[3].evaluate("""([c,id])=>{const b=new BroadcastChannel("mock:private-p."+c+"."+id.slice(2));
           for(let i=0;i<150;i++)b.postMessage({t:"ev",ev:"client-p",from:id,data:{from:id,c:"x".repeat(200)}})}""", [h.code, fid])
-        await asyncio.sleep(2)
+        for _ in range(20):
+            if fid in (await h.H("H.kicked") or []): break
+            await asyncio.sleep(.5)
         out["flooder_kicked_on_screen"] = fid in (await h.H("H.kicked") or [])
         out["flooder_kicked_on_server"] = fid[2:] in getattr(h, "kicked", [])
         out["game_still_running"] = (await h.H("H.ph")) not in (None, "menu")
@@ -86,6 +88,9 @@ async def main():
           and out["forged_ignored"] and out["leave_deleted_picture"][1] == 0 and out["leave_wiped_selfie"] and out["room_deleted"]
           and out["phone_end_screen"] and not out["errors"] and out["private_lines"] >= 8
           and out["room_channel_junk_ignored"] and out["flooder_kicked_on_screen"] and out["flooder_kicked_on_server"] and out["game_still_running"])
-    if not ok: sys.exit(1)
+    if not ok:
+        bad = [k for k, v in out.items() if v in (False, [], 0) or (k == "leave_deleted_picture" and v[1] != 0) or (k == "errors" and v)]
+        print("::error::security check failed: " + json.dumps({k: out[k] for k in bad}, ensure_ascii=False)[:900])
+        sys.exit(1)
 
 asyncio.run(main())
