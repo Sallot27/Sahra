@@ -26,7 +26,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: { python-version: '3.12' }
+        with:
+          python-version: '3.12'
       - run: pip install aiohttp==3.10.10
       - name: house ${{ matrix.n }}
         run: |
@@ -39,20 +40,25 @@ jobs:
           python tests/load/sahra_load.py house --base "$BASE" --players "$PLAYERS" --seconds "$SECONDS_" \
             --start ${{ needs.prep.outputs.start }} --label house${{ matrix.n }} --out house${{ matrix.n }}.json $FLAGS
       - uses: actions/upload-artifact@v4
-        with: { name: house${{ matrix.n }}, path: house${{ matrix.n }}.json }
+        with:
+          name: house${{ matrix.n }}
+          path: house${{ matrix.n }}.json
   attack:
     needs: prep
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: { python-version: '3.12' }
+        with:
+          python-version: '3.12'
       - run: pip install aiohttp==3.10.10
       - run: |
           set -a; . tests/load/run.env; set +a
           python tests/load/sahra_load.py attack --base "$BASE" --start ${{ needs.prep.outputs.start }} --out attack.json
       - uses: actions/upload-artifact@v4
-        with: { name: attack, path: attack.json }
+        with:
+          name: attack
+          path: attack.json
   collect:
     needs: [house, attack]
     if: always()
@@ -60,7 +66,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { path: out }
+        with:
+          path: out
       - run: |
           set -a; . tests/load/run.env; set +a
           dir="runs/${LABEL}-${GITHUB_RUN_ID}"
