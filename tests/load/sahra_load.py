@@ -403,9 +403,64 @@ async def attack(a):
     return rec
 
 
+async def probe(a):
+    """What does the managed WebSocket server enforce? (sender id on messages, outsiders, cutting a phone off)"""
+    rec = Rec("probe")
+    base = a.base.rstrip("/")
+    out = rec.d["probe"] = {}
+    async with aiohttp.ClientSession() as s:
+        cfg = await site_config(s, base)
+        st, room = await call(rec, s, "host", "create", "POST", base + "/api/rooms")
+        code, token = room["code"], room["host_token"]
+        chan = "presence-room." + code
+        host, ph, out_ = Sock(rec, "host", cfg, base), Sock(rec, "phone", cfg, base), Sock(rec, "outsider", cfg, base)
+        for x in (host, ph, out_):
+            await x.open(s)
+        await host.subscribe(s, base, chan, {"sk": sk(), "host_token": token, "ek": b64key(), "vk": b64key()}, "host")
+        psk = sk()
+        await ph.subscribe(s, base, chan, {"sk": psk, "name": "x", "ek": b64key()}, "phone")
+        got = []
+        host.handlers.append(lambda ev, ch, d, raw: got.append(raw) if ev == "client-p" else None)
+        await asyncio.sleep(0.5)
+        await ph.send({"event": "client-p", "channel": chan, "data": {"from": "p-claimed", "c": "member"}})
+        await out_.send({"event": "client-p", "channel": chan, "data": {"from": "p-claimed", "c": "outsider"}})
+        await asyncio.sleep(2)
+        out["member_msg_has_user_id"] = [r.get("user_id") for r in got if (r.get("data") or {}).get("c") == "member"]
+        out["outsider_msg_delivered"] = any((r.get("data") or {}).get("c") == "outsider" for r in got)
+        out["outsider_errors"] = out_.err
+        out["phone_user_id"] = ph.user_id
+        # cutting a phone off: kick it, see whether its connection closes
+        t0 = now()
+        st, _ = await call(rec, s, "host", "kick", "POST", f"{base}/api/rooms/{code}/kick", json={"host_token": token, "uid": ph.user_id[2:]})
+        for _ in range(60):
+            if ph.closed:
+                break
+            await asyncio.sleep(0.1)
+        out["kick_status"] = st
+        out["kicked_phone_closed"] = ph.closed
+        out["closed_after_s"] = round(getattr(ph, "closed_t", now()) - t0, 2) if ph.closed else None
+        # a message on the room channel 40 times a second for 5 seconds: does the server hold it back?
+        n0 = len(got)
+        h2 = Sock(rec, "fast", cfg, base)
+        await h2.open(s)
+        await h2.subscribe(s, base, chan, {"sk": sk(), "name": "y", "ek": b64key()}, "fast")
+        for i in range(200):
+            await h2.send({"event": "client-p", "channel": chan, "data": {"from": "p-x", "c": str(i)}})
+            await asyncio.sleep(0.025)
+        await asyncio.sleep(2)
+        out["fast_sent"] = 200
+        out["fast_delivered"] = len(got) - n0
+        out["fast_errors"] = h2.err[:3]
+        for x in (host, ph, out_, h2):
+            await x.close()
+        await call(rec, s, "host", "end", "DELETE", f"{base}/api/rooms/{code}", json={"host_token": token})
+    print(json.dumps(out, ensure_ascii=False))
+    return rec
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=["house", "attack"])
+    ap.add_argument("mode", choices=["house", "attack", "probe"])
     ap.add_argument("--base", required=True)
     ap.add_argument("--players", type=int, default=19)
     ap.add_argument("--seconds", type=int, default=40)
@@ -416,7 +471,7 @@ def main():
     ap.add_argument("--guard", action="store_true")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
-    rec = asyncio.run(house(a) if a.mode == "house" else attack(a))
+    rec = asyncio.run(house(a) if a.mode == "house" else attack(a) if a.mode == "attack" else probe(a))
     with open(a.out, "w") as f:
         json.dump(rec.d, f, ensure_ascii=False)
     print(json.dumps({k: v for k, v in rec.d.items() if k in ("label", "code", "joined", "notes", "flood", "xff")}, ensure_ascii=False))
