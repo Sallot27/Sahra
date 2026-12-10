@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\Counter;
 use App\Support\Health;
 use Closure;
 use Illuminate\Http\Request;
@@ -21,12 +22,11 @@ class Limit
         $limits = $limits ? $limits($request) : [];
         foreach (is_array($limits) ? $limits : [$limits] as $limit) {
             $key = 'lim:'.md5($name.'|'.$limit->key);
-            $hits = RateLimiter::hit($key, $limit->decaySeconds);
-            if ($hits > $limit->maxAttempts) {
+            if (Counter::hit($key, $limit->decaySeconds) > $limit->maxAttempts) {
                 Health::count('429');
 
                 return response()->json(['message' => 'too_many_requests'], 429, [
-                    'Retry-After' => RateLimiter::availableIn($key),
+                    'Retry-After' => Counter::resetsIn($key),
                 ]);
             }
         }

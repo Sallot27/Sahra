@@ -54,8 +54,8 @@ jobs:
       - run: pip install aiohttp==3.10.10
       - run: |
           set -a; . tests/load/run.env; set +a
-          python tests/load/sahra_load.py attack --base "$BASE" --start ${{ needs.prep.outputs.start }} --out attack.json
           python tests/load/sahra_load.py probe --base "$BASE" --out probe.json || true
+          python tests/load/sahra_load.py attack --base "$BASE" --start ${{ needs.prep.outputs.start }} --out attack.json
       - uses: actions/upload-artifact@v4
         with:
           name: attack

@@ -5,11 +5,12 @@ namespace App\Http\Controllers;
 use App\Models\Avatar;
 use App\Models\Room;
 use App\Support\Profanity;
+use App\Support\Counter;
 use App\Support\Health;
 use App\Support\Reverb;
-use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Database\UniqueConstraintViolationException;
+
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -86,10 +87,10 @@ class RoomController extends Controller
     private function takeTicket(Request $request): ?JsonResponse
     {
         $key = 'miss|'.$request->ip();
-        if (RateLimiter::hit($key, 600) > self::WRONG_CODES) {
+        if (Counter::hit($key, 600) > self::WRONG_CODES) {
             Health::count('429');
 
-            return response()->json(['message' => 'too_many_wrong_codes', 'retry_after' => RateLimiter::availableIn($key)], 429);
+            return response()->json(['message' => 'too_many_wrong_codes', 'retry_after' => Counter::resetsIn($key)], 429);
         }
 
         return null;
@@ -97,10 +98,7 @@ class RoomController extends Controller
 
     private function giveTicketBack(Request $request): void
     {
-        try {
-            Cache::decrement('miss|'.$request->ip());
-        } catch (\Throwable) {
-        }
+        Counter::giveBack('miss|'.$request->ip());
     }
 
     private function wrongCode(): JsonResponse
@@ -252,7 +250,8 @@ class RoomController extends Controller
         }
         if (! $isHost) {
             // a full room refuses new phones (someone already inside may always come back)
-            $members = Reverb::channelUsers($data['channel_name']);
+            // asked of Reverb at most every 2 seconds per room: a whole family joining at once shares one answer
+            $members = Cache::remember('cu:'.$data['channel_name'], 2, fn () => Reverb::channelUsers($data['channel_name']));
             if (is_array($members) && ! in_array($userId, $members, true) && count($members) >= Room::MAX_MEMBERS) {
                 return response()->json(['message' => 'room_full'], 409);
             }

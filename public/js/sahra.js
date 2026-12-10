@@ -468,6 +468,9 @@ const STATS={o:0,d:0,i:0};
 const FLOOD={max:80,win:5000,seen:new Map(),out:new Set(),
   hit(id){if(this.out.has(id))return false;const t=Date.now(),q=(this.seen.get(id)||[]).filter(x=>x>t-this.win);q.push(t);this.seen.set(id,q);
     if(q.length>this.max){this.out.add(id);console.warn("sahra: flooding phone removed",id);try{kickPlayer(id)}catch(e){}reportError("flood guard removed a phone",{at:"guard"});return false}return true}};
+// messages nobody can be held to (they do not open with any phone's key): past 100 in 5 seconds the screen
+// stops looking at unproven messages for a moment, so junk cannot keep it busy
+const JUNK={t:[],add(){const n=Date.now();this.t=this.t.filter(x=>x>n-5000);this.t.push(n)},over(){const n=Date.now();return this.t.filter(x=>x>n-5000).length>100}};
 async function hostRoom(resume){
   let opened=null,saved=resume?savedHost():null;
   await loadKeys(true);
@@ -499,20 +502,23 @@ async function hostRoom(resume){
   // every other phone in the room, which saves most of the plan's daily messages
   const lines=new Map();
   const openLine=id=>{if(!/^p-[a-f0-9]{16}$/.test(id)||lines.has(id))return;const c=pusher.subscribe("private-p."+ST.code+"."+id.slice(2));lines.set(id,c);
-    c.bind("client-p",d=>{if(d&&d.from===id)onP(d,null)})};
+    c.bind("client-p",d=>{if(d&&d.from===id)onP(d,{user_id:id})})};
   const closeLine=id=>{const c=lines.get(id);if(c){try{pusher.unsubscribe(c.name)}catch(e){}lines.delete(id)}};
   members.each(m=>{if(isPlayer(m))openLine(m.id)});
   ch.bind("pusher:member_added",m=>{meet(m);if(isPlayer(m))openLine(m.id);send();notify()});
   ch.bind("pusher:member_removed",m=>{players.delete(m.id);keyOf.delete(m.id);sealed.delete(m.id);closeLine(m.id);notify()});
   // only a phone's own messages count: encrypted with the key that phone shares with this screen
   ch.bind("client-p",(d,meta)=>onP(d,meta));
+  // the sender is known for sure on a phone's own line (only that phone can talk there) and when the server
+  // stamps it; otherwise only a message that opens with that phone's key proves who sent it
   function onP(d,meta){STATS.i++;if(!d||typeof d.from!=="string"||!d.from.startsWith("p-")||typeof d.c!=="string"||d.c.length>16000)return;
-    if(meta&&meta.user_id&&meta.user_id!==d.from)return;
-    if(!FLOOD.hit(meta&&meta.user_id||d.from))return;
-    const e=players.get(d.from),ek=keyOf.get(d.from);if(!e||!ek)return;
+    const who=meta&&meta.user_id;if(who&&who!==d.from)return;
+    if(who?!FLOOD.hit(who):FLOOD.out.has(d.from)||JUNK.over())return;
+    const e=players.get(d.from),ek=keyOf.get(d.from);if(!e||!ek){JUNK.add();return}
     SEC.sharedWith(KEYS.ek.priv,ek).then(k=>SEC.open(k,d.c)).then(o=>{
+      if(!who&&!FLOOD.hit(d.from))return;
       if(!o||typeof o.q!=="number"||!o.p||typeof o.p!=="object"||o.q<=(lastQ.get(d.from)||0))return;
-      lastQ.set(d.from,o.q);Object.assign(e.presence,o.p);notify()}).catch(()=>{})}
+      lastQ.set(d.from,o.q);Object.assign(e.presence,o.p);notify()}).catch(()=>JUNK.add())}
   return{
     peers:()=>[self,...players.values()],
     // the host sends its whole view each time: replace it so old fields never pile up
