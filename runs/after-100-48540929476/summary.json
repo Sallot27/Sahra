@@ -1,0 +1,165 @@
+{
+ "run": "after-100-48540929476",
+ "houses": 5,
+ "http": {
+  "page": {
+   "n": 100,
+   "ok": 100,
+   "codes": {
+    "200": 100
+   },
+   "p50": 733.6,
+   "p95": 1389.9
+  },
+  "create": {
+   "n": 5,
+   "ok": 5,
+   "codes": {
+    "201": 5
+   },
+   "p50": 350.4,
+   "p95": 425.1
+  },
+  "auth": {
+   "n": 140,
+   "ok": 140,
+   "codes": {
+    "200": 140
+   },
+   "p50": 1564.4,
+   "p95": 2912.7
+  },
+  "check": {
+   "n": 95,
+   "ok": 95,
+   "codes": {
+    "200": 95
+   },
+   "p50": 979.8,
+   "p95": 3434.2
+  },
+  "end": {
+   "n": 5,
+   "ok": 5,
+   "codes": {
+    "200": 5
+   },
+   "p50": 97.5,
+   "p95": 239.6
+  }
+ },
+ "ws_connect": {
+  "tried": 101,
+  "ok": 50,
+  "refused_full": 51,
+  "p50": 186,
+  "p95": 215
+ },
+ "ws_subscribe": {
+  "presence-room": {
+   "tried": 50,
+   "ok": 50,
+   "p50": 101
+  },
+  "private-p": {
+   "tried": 90,
+   "ok": 90,
+   "p50": 101
+  }
+ },
+ "delivery_ms": {
+  "n": 1800,
+  "p50": 25.9,
+  "p95": 42.5,
+  "p99": 46.2,
+  "max": 318.9
+ },
+ "per_phone_received": {
+  "phones": 45,
+  "from_screen": 40,
+  "from_other_phones": 0
+ },
+ "joined": [
+  19,
+  6,
+  0,
+  19,
+  1
+ ],
+ "private_lines": [
+  19,
+  6,
+  null,
+  19,
+  1
+ ],
+ "attack": {
+  "xff_spoof_statuses": [
+   202,
+   202,
+   202,
+   202,
+   202,
+   202,
+   429,
+   429,
+   429,
+   429,
+   429,
+   429
+  ],
+  "guess": {
+   "tries": 200,
+   "404": 22,
+   "429": 178,
+   "first_429_at": 21
+  },
+  "create": {
+   "201": 31,
+   "429": 9
+  },
+  "same_device_auth": {
+   "429": 120
+  },
+  "health": {
+   "status": "degraded",
+   "problems": [],
+   "warnings": [
+    "429: 432 في آخر ٥ دقايق"
+   ],
+   "checks": {
+    "database": {
+     "ok": true,
+     "ms": 3
+    },
+    "cache": {
+     "ok": true
+    },
+    "websockets": {
+     "ok": true,
+     "ms": 151,
+     "connections": 50,
+     "max": 100
+    },
+    "messages_today": {
+     "used": 0,
+     "cap": 200000,
+     "percent": 0
+    },
+    "last_5_minutes": {
+     "5xx": 0,
+     "client": 0,
+     "429": 432,
+     "miss": 22
+    },
+    "rooms_open": 5
+   },
+   "at": "2026-12-10T12:01:49+00:00",
+   "you": "20.55.119.172"
+  },
+  "seen_ip": [
+   "20.55.119.172",
+   "20.55.119.172"
+  ]
+ }
+}
