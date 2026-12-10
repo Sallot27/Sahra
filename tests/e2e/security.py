@@ -48,6 +48,26 @@ async def main():
         await asyncio.sleep(1.5)
         out["forged_ignored"] = all([await p.evaluate("!document.body.innerText.includes('أنت المضيف: اختر اللعبة')") for p in h.phones[:1]]) and (await h.phones[0].inner_text("#root")).count("السالفة") > 0
 
+        # each phone talks to the big screen on its own line (not to every phone in the room)
+        out["private_lines"] = getattr(h, "lines", 0)
+
+        # a phone flooding the room is removed by the big screen, and the server is told to cut it off
+        sk = await h.phones[3].evaluate("sessionStorage.getItem('sahra_sk')")
+        import hashlib
+        fid = "p-" + hashlib.sha256((h.code + "|" + sk).encode()).hexdigest()[:16]
+        # junk thrown into the room's channel (anyone with the code can) is ignored once the phone's line is open
+        await h.phones[3].evaluate("""([c,id])=>{const b=new BroadcastChannel("mock:presence-room."+c);
+          for(let i=0;i<150;i++)b.postMessage({t:"ev",ev:"client-p",from:id,data:{from:id,c:"x".repeat(200)}})}""", [h.code, fid])
+        await asyncio.sleep(1)
+        out["room_channel_junk_ignored"] = fid not in (await h.H("H.kicked") or [])
+        # flooding on its own line gets the phone removed
+        await h.phones[3].evaluate("""([c,id])=>{const b=new BroadcastChannel("mock:private-p."+c+"."+id.slice(2));
+          for(let i=0;i<150;i++)b.postMessage({t:"ev",ev:"client-p",from:id,data:{from:id,c:"x".repeat(200)}})}""", [h.code, fid])
+        await asyncio.sleep(2)
+        out["flooder_kicked_on_screen"] = fid in (await h.H("H.kicked") or [])
+        out["flooder_kicked_on_server"] = fid[2:] in getattr(h, "kicked", [])
+        out["game_still_running"] = (await h.H("H.ph")) not in (None, "menu")
+
         # leaving deletes the picture
         before = len(h.avatars)
         b = await h.phones[1].query_selector("[data-leave]"); await b.click(); await asyncio.sleep(.3); await b.click(); await asyncio.sleep(1.5)
@@ -64,7 +84,8 @@ async def main():
     print(json.dumps(out, ensure_ascii=False, indent=1))
     ok = (out["avatar_is_ciphertext"] and out["host_shows_selfie"] and not out["sawalif_word_on_wire"] and not out["sawalif_out_on_wire"]
           and out["forged_ignored"] and out["leave_deleted_picture"][1] == 0 and out["leave_wiped_selfie"] and out["room_deleted"]
-          and out["phone_end_screen"] and not out["errors"])
+          and out["phone_end_screen"] and not out["errors"] and out["private_lines"] >= 8
+          and out["room_channel_junk_ignored"] and out["flooder_kicked_on_screen"] and out["flooder_kicked_on_server"] and out["game_still_running"])
     if not ok: sys.exit(1)
 
 asyncio.run(main())

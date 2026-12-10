@@ -1,0 +1,28 @@
+# The watchman: every 30 minutes it plays a tiny evening on production (open a room, a phone joins, both talk,
+# close the room) and reads /api/health. Broken or close to a limit: it opens a GitHub issue that mentions the
+# owner (GitHub sends an email and a phone notification). Fixed: it closes the issue.
+name: monitor
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [monitor-check]
+permissions:
+  contents: read
+  issues: write
+concurrency: monitor
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install aiohttp==3.10.10
+      - name: production
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python tests/load/monitor.py https://sahra-production-5pbfil.laravel.cloud --issue

@@ -27,6 +27,7 @@ class AppServiceProvider extends ServiceProvider
         // Per minute, per IP; generous enough for a full room of 20 phones behind one router.
         $limits = [
             'status' => 30,
+            'health' => 30,
             'content' => 120,
             'errors' => 6,
             'room-create' => 10,
@@ -38,8 +39,24 @@ class AppServiceProvider extends ServiceProvider
             'avatar-up' => 60,
             'avatar-get' => 2400,
         ];
+        // Ceilings for everybody together, only where requests are rare (a shared counter is one hot row:
+        // putting one on joining would make a crowd of 100 phones queue behind each other).
+        $global = ['room-create' => 600, 'errors' => 300];
+        // And one device (its secret) asking to join over and over is stopped even when its house shares an IP.
+        $perDevice = ['room-auth' => 90];
+
         foreach ($limits as $name => $perMinute) {
-            RateLimiter::for($name, fn (Request $request) => Limit::perMinute($perMinute)->by($name.'|'.$request->ip()));
+            RateLimiter::for($name, function (Request $request) use ($name, $perMinute, $global, $perDevice) {
+                $l = [Limit::perMinute($perMinute)->by($name.'|'.$request->ip())];
+                if (isset($perDevice[$name]) && is_string($request->input('sk'))) {
+                    $l[] = Limit::perMinute($perDevice[$name])->by($name.'|sk|'.hash('sha256', $request->input('sk')));
+                }
+                if (isset($global[$name])) {
+                    $l[] = Limit::perMinute($global[$name])->by($name.'|all');
+                }
+
+                return $l;
+            });
         }
     }
 }

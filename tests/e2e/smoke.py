@@ -36,7 +36,11 @@ async def run(game, secs):
         # every phone must be following the big screen (a phone stuck "waiting" means its messages were dropped)
         stuck_ph = [i for i, p in enumerate(h.phones) if "بانتظار الشاشة الكبيرة" in await p.inner_text("#root")]
         if stuck_ph: errs.append(f"phones not receiving the big screen: {stuck_ph}")
-        return {"game": game, "steps": seen, "errors": errs[:5]}
+        # WebSocket messages (each delivery counts against the plan's daily allowance)
+        pages = [h.host] + h.phones
+        sent = sum([await p.evaluate("window.__sent||0") for p in pages]); recv = sum([await p.evaluate("window.__recv||0") for p in pages])
+        mins = max(.1, (asyncio.get_event_loop().time() - t0) / 60)
+        return {"game": game, "steps": seen, "errors": errs[:5], "ws": {"sent": sent, "delivered": recv, "per_min": round((sent + recv) / mins)}}
 
 async def main():
     games = sys.argv[1:] or GAMES; secs = int(os.environ.get("SMOKE_SECS", "45")); bad = 0
