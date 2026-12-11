@@ -24,7 +24,7 @@
 <link rel="preload" href="/fonts/lalezar-arabic-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/fonts.css?v={{ filemtime(public_path('css/fonts.css')) }}">
 <link rel="stylesheet" href="/css/sahra.css?v={{ filemtime(public_path('css/sahra.css')) }}">
-<link rel="stylesheet" href="/css/sahra-art.css?v={{ filemtime(public_path('css/sahra-art.css')) }}">
+<link rel="stylesheet" href="/css/sahra-calm.css?v={{ filemtime(public_path('css/sahra-calm.css')) }}">
 </head>
 <body>
 <div class="stagebg"></div>

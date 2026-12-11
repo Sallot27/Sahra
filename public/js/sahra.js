@@ -7,7 +7,7 @@ let QS=[],DRAW=[],WORDS={},TOPICS=[];
 const COLORS=["#ff4f6d","#ffcc33","#2ee6a6","#4cc2ff","#b98cff","#ff9a3c","#ff7fd0","#a8e05f","#ffffff","#00d1c1","#ff6b3d","#c7a6ff","#f4e04d","#7ec8ff","#ff9fb2"];
 const INK=["#ff4f6d","#e0a800","#13b884","#1e9be0","#8f5ae8","#f07b12","#e8489f","#6aab1f"];
 const FACES=["🦊","🐸","🐼","🐵","🦁","🐙","🐷","🐨","🐯","🐰","🐻","🐔","🐧","🦄","🐶"];
-const OPTC=["#ffcc33","#4cc2ff","#2ee6a6","#ff9a3c","#b98cff","#ff7fd0","#a8e05f","#ff8a8a","#7fe0ff","#ffd98a"];
+const OPTC=["#f5c761","#74c2ee","#70ddb1","#f18b71","#b3a6f0","#f2a3c7","#b9dd86","#f0a08f","#8fd3f0","#f3d28f"];
 // players per game: 8 by default, a game can allow more (مافيا: 15); the menu lets up to MAXALL in
 const MAXP=8,MAXALL=15,T_REVEAL=5200;
 // fields of the big screen's view that belong to the core, never to a game
@@ -654,7 +654,8 @@ function landing(msg,hostMsg){
   const notice=flag.has("ended")?"👋 انتهت السهرة، وانحذفت الغرفة وكل الصور منها.":flag.has("left")?"🚪 طلعت من الغرفة، وانحذفت صورتك.":flag.has("gone")?"⌛ الغرفة انتهت لأن الشاشة الكبيرة كانت مقفلة فترة طويلة. افتحوا سهرة جديدة.":"";
   if(notice){try{history.replaceState(null,"",location.pathname)}catch(_){}}
   root.innerHTML=`
-  <div class="col center" style="padding-top:14px"><div class="logo"><span class="nose">🎉</span><b>سهرة</b><small>ألعاب جماعية بالعربي</small></div></div>
+  <div class="col center hero" style="padding-top:14px"><div class="logo"><span class="nose">🎉</span><b>سهرة</b><small>ألعاب جماعية بالعربي</small></div>
+    ${buddyHTML(viaQr?["هلا! أنا سهيل 👋 اكتب اسمك واختر صورتك، وتدخل على طول"]:["هلا! أنا سهيل 👋 أنا اللي أشرح لكم الألعاب","افتحوا السهرة على التلفزيون، والكل يدخل من جواله","٢١ لعبة… أسئلة ورسم وتخمين وضحك"],"","greet")}</div>
   ${notice?`<p class="notice" role="status">${esc(notice)}</p>`:""}
   ${viaQr?"":`<ol class="steps" aria-label="كيف تشتغل سهرة"><li><span>📺</span>افتح «سهرة» على التلفزيون أو الكمبيوتر</li><li><span>📱</span>كل واحد يصوّر الكود بجواله</li><li><span>🎉</span>اختاروا لعبة والعبوا!</li></ol>`}
   <div class="card ${bigScreen?"second":""}" id="joinCard">
@@ -981,7 +982,32 @@ const troupe=(ids,doneSet,artist)=>`<div class="troupe bdtroupe">${ids.map(id=>{
   return`<div class="bdt ${st}">${bodyOf(id,st==="art"?"paint":st==="ok"?"cheer":st==="wait"?"think":"idle","xs")}${st==="ok"?'<b class="bdt-ok">✓</b>':""}</div>`}).join("")}</div>`;
 function ringHTML(){const t=tl(),c=2*Math.PI*42,off=c*(1-t/Math.max(1,H.total));
   return`<div class="ring ${t<=10?"low":""}" id="ring"><svg width="96" height="96" viewBox="0 0 96 96"><circle cx="48" cy="48" r="42" fill="none" stroke="#3d2c86" stroke-width="9"/><circle id="ringArc" cx="48" cy="48" r="42" fill="none" stroke="${t<=10?"#ff4f6d":"#ffcc33"}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${off}" style="transition:stroke-dashoffset .25s linear"/></svg><b id="ringT">${t}</b></div>`}
-const sayHTML=t=>t?`<div class="host-say"><span class="mic" aria-hidden="true">🎤</span><div class="bubble">${esc(t)}</div></div>`:"";
+/* سهيل: the evening's little guide. A lantern-shaped robot (named after Canopus, the bright evening star) who
+   floats, blinks, waves and talks in a bubble: the quips, how each game is played, and what to do next. */
+const BUDDY_SVG=`<svg class="bdy" viewBox="0 0 120 140" aria-hidden="true" focusable="false"><g class="b-body">
+<line x1="60" y1="23" x2="60" y2="11" stroke="#f9f5ec" stroke-width="3" stroke-linecap="round"/>
+<path class="b-star" d="M60 0l2.6 5.4 5.9.8-4.3 4.1 1 5.9L60 13.4l-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" fill="#feb41f"/>
+<rect x="36" y="20" width="48" height="10" rx="5" fill="#df9c00"/>
+<path class="b-armL" d="M22 80q-13 5-11 19" stroke="#feb41f" stroke-width="8" fill="none" stroke-linecap="round"/>
+<path class="b-armR" d="M98 80q13-6 15-21" stroke="#feb41f" stroke-width="8" fill="none" stroke-linecap="round"/>
+<rect x="18" y="28" width="84" height="74" rx="30" fill="#feb41f"/>
+<rect x="18" y="86" width="84" height="16" rx="8" fill="#df9c00" opacity=".55"/>
+<rect x="28" y="39" width="64" height="47" rx="20" fill="#101127"/>
+<g class="b-eyes"><ellipse cx="47" cy="60" rx="6" ry="7.5" fill="#f9f5ec"/><ellipse cx="73" cy="60" rx="6" ry="7.5" fill="#f9f5ec"/>
+<circle cx="49" cy="57" r="2" fill="#101127"/><circle cx="75" cy="57" r="2" fill="#101127"/></g>
+<path class="b-mouth" d="M52 73q8 7 16 0" stroke="#f9f5ec" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+<circle cx="37" cy="74" r="4" fill="#f18b71" opacity=".85"/><circle cx="83" cy="74" r="4" fill="#f18b71" opacity=".85"/>
+<rect x="44" y="101" width="32" height="12" rx="6" fill="#df9c00"/></g>
+<ellipse class="b-shadow" cx="60" cy="133" rx="26" ry="5" fill="#000" opacity=".28"/></svg>`;
+// size: "sm" next to a quip, "" normal, "lg" for the big screen; lines: one text, or several it reads in turn
+function buddyHTML(lines,size,cls){const L=(Array.isArray(lines)?lines:[lines]).filter(Boolean);
+  return`<div class="buddy ${size||""} ${cls||""}" ${L.length>1?`data-lines="${esc(JSON.stringify(L))}" data-i="0"`:""}><span class="buddy-fig" title="سهيل">${BUDDY_SVG}</span>${L.length?`<div class="bubble" aria-live="polite">${L.length>1?`<span class="bstep">١/${fmt(L.length)}</span>`:""}<span class="btext">${esc(L[0])}</span></div>`:""}</div>`}
+// a buddy with several lines reads the next one every few seconds (and talks while the line is new)
+setInterval(()=>{document.querySelectorAll(".buddy[data-lines]").forEach(b=>{let L;try{L=JSON.parse(b.dataset.lines)}catch(_){return}
+  const i=((+b.dataset.i||0)+1)%L.length;b.dataset.i=i;const t=b.querySelector(".btext"),st=b.querySelector(".bstep"),bub=b.querySelector(".bubble");if(!t)return;
+  t.textContent=L[i];if(st)st.textContent=fmt(i+1)+"/"+fmt(L.length);bub.classList.remove("fresh");void bub.offsetWidth;bub.classList.add("fresh");
+  b.classList.add("talk");clearTimeout(b._t);b._t=setTimeout(()=>b.classList.remove("talk"),1400)})},5200);
+const sayHTML=t=>t?buddyHTML(t,"sm","host-say talk"):"";
 function boardHTML(){
   const ids=[...H.order].sort((a,b)=>(H.sc[b]||0)-(H.sc[a]||0)),max=Math.max(1,...ids.map(id=>H.sc[id]||0));
   return`<div class="board">${ids.map((id,i)=>`<div class="brow ${i===0&&(H.sc[id]||0)>0?"top":""}" style="--i:${i};--w:${Math.round((H.sc[id]||0)/max*100)}%"><span class="bar"></span><span class="rk">${fmt(i+1)}</span><div class="av sm" style="--c:${col(id)}">${face(id)}</div><span class="nm">${esc(nm(id))}</span><span class="sc">${fmt(H.sc[id])}</span></div>`).join("")}</div>`;
@@ -1040,7 +1066,7 @@ function renderHost(){
     body=`<div class="lobby">
       <div class="card" style="justify-content:space-between">
         <div class="row lobhead"><span class="lobemoji">${G.emoji}</span><div style="flex:1;min-width:0"><h2 class="lobtitle">${G.name}${G.beta?' <span class="betatag">تجريبية</span>':""}</h2><p class="note" style="font-size:18px">${esc(G.desc)}</p></div></div>
-        <div class="col lobrules">${G.rules.map(r=>`<p>• ${esc(r)}</p>`).join("")}</div>
+        ${buddyHTML(G.rules.map((r,i)=>r),"","lobrules-buddy")}
         ${botsRow()}
         ${(G.options||[]).map(o=>{const lk=G.optLock?G.optLock(o.key):null;return`<div class="optrow ${lk?"locked":""}"><span>${esc(o.label)}${lk?`<small class="lockmsg">🔒 ${esc(lk.msg)}</small>`:""}</span><div class="seg">${o.choices.map(([v,l])=>`<button class="segb" data-ok="${esc(o.key)}" data-ov="${esc(String(v))}" aria-pressed="${lk?String(lk.v)===String(v):opt(o.key)===v}" ${lk?"disabled":""}>${esc(l)}</button>`).join("")}</div></div>`}).join("")}${G.lobbyNote?`<p class="note center lobnote">${G.lobbyNote()}</p>`:""}
         <div class="col">
@@ -1536,9 +1562,9 @@ function renderPlayer(){
     root.querySelectorAll("[data-lb]").forEach(b=>b.onclick=()=>{sendCtl({c:"bots",v:+b.dataset.lb},v);root.querySelectorAll("[data-lb]").forEach(x=>x.setAttribute("aria-pressed",x===b))});
     root.querySelectorAll("[data-lo]").forEach(b=>b.onclick=()=>{sendCtl({c:"opt",o:b.dataset.lo,v:b.dataset.lv},v);root.querySelectorAll(`[data-lo="${b.dataset.lo}"]`).forEach(x=>x.setAttribute("aria-pressed",x===b))});
     wireTeams(v);$("lcStart").onclick=e=>{e.target.disabled=true;e.target.textContent="جاري البدء…";sendCtl({c:"start"},v)};$("lcMenu").onclick=()=>sendCtl({c:"menu"},v);return}
-  if(v.ph==="menu"){root.innerHTML=head+`<p class="big">أنت داخل! 🎉</p>${myMon()}<p class="waitline">👀 ${v.lead&&v.nm&&v.nm[v.lead]?esc(v.nm[v.lead])+" يختار اللعبة الحين":"المضيف يختار اللعبة الحين"}</p>${inviteHTML(true)}<p class="note center">تبي أحد يدخل معكم؟ ارسل له الرابط 👆</p>`;return}
+  if(v.ph==="menu"){root.innerHTML=head+`<p class="big">أنت داخل! 🎉</p>${myMon()}${buddyHTML("هلا فيك! أنا سهيل 👋 خلّك هنا، بنختار لعبة الحين","sm")}<p class="waitline">👀 ${v.lead&&v.nm&&v.nm[v.lead]?esc(v.nm[v.lead])+" يختار اللعبة الحين":"المضيف يختار اللعبة الحين"}</p>${inviteHTML(true)}<p class="note center">تبي أحد يدخل معكم؟ ارسل له الرابط 👆</p>`;return}
   if(v.ph==="lobby"){const G=GAMES[v.game];root.innerHTML=head+`<p class="big">${G?G.emoji+" "+G.name:""}</p><p class="note center">${G?esc(G.desc):""}</p>${v.tn?phoneTeamsHTML(v):""}
-    ${G&&G.rules?`<div class="howto"><h3>كيف نلعب؟</h3><ol class="rules">${G.rules.map(r=>`<li>${esc(r)}</li>`).join("")}</ol></div>`:""}
+    ${G&&G.rules?buddyHTML(["خلني أشرح لك 👇",...G.rules],"sm","phone-howto"):""}
     <p class="waitline">⏳ اللعبة بتبدأ أول ما يضغط المضيف «يلا نبدأ»</p>${v.tn?"":myMon()}`;wireTeams(v);return}
   if(v.ph==="fintro"){root.innerHTML=head+`<div class="emoji">🎬</div><p class="big">${esc(v.title||"")}</p><p class="waitline">👀 ناظر الشاشة الكبيرة… اللعبة تبدأ بعد الفيلم</p>${myMon()}`;return}
   if(v.ph==="pick"){

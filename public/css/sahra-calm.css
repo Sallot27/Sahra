@@ -1,0 +1,150 @@
+/* سهرة: the calm night (Dec 2026 redesign). Loaded after sahra.css in place of the old lively look.
+   Colorful but calmer: one quiet night sky, ONE action color (saffron), four play colors kept for the games,
+   flat cards with a hairline edge, and short ease-out motion (no bounce). Layout stays the same.
+   The sky itself is drawn by /js/sahra-art.js; سهيل (the little guide) is drawn by sahra.js. */
+:root{
+  --night:#101127; --night2:#191a32; --plum:#202139; --line:#272941; --line2:#363852; --edge:#676a80; --field:#0c0d20;
+  --paper:#f9f5ec; --paper2:#ffdba5; --ink:#101127;
+  --sun:#feb41f; --sun-d:#df9c00; --coral:#f18b71; --coral-d:#c9654d; --mint:#70ddb1; --mint-d:#3fae84; --sky:#74c2ee;
+  --text:#f9f5ec; --muted:#acafc8; --faint:#878aa2; --danger:#ef6661;
+  --ease-out:cubic-bezier(.23,1,.32,1); --ease-io:cubic-bezier(.77,0,.175,1);
+  --r-card:22px; --r-ctl:14px;
+}
+body{background:var(--night)}
+
+/* the sky canvas sits behind everything; the old rays and rainbow glows are gone */
+#artbg{position:fixed;inset:0;width:100vw;height:100vh;z-index:0;pointer-events:none}
+#artfx{position:fixed;inset:0;width:100vw;height:100vh;z-index:55;pointer-events:none}
+#themebg{z-index:0}
+.stagebg::before{display:none}
+.stagebg::after{background:radial-gradient(60% 45% at 50% -5%,rgba(254,180,31,.10),transparent 70%),radial-gradient(70% 50% at 50% 110%,rgba(107,92,214,.14),transparent 70%)}
+
+/* cards: a flat surface, a hairline edge, a soft shadow */
+.card{background:var(--night2);border:1px solid var(--line);border-radius:var(--r-card);box-shadow:0 10px 30px rgba(0,0,0,.22)}
+.card.second{background:transparent;border-style:dashed;border-color:var(--line2);box-shadow:none}
+
+/* buttons: one saffron action; coral is the warm second; a ghost for the rest. A press gives way a little. */
+.btn{border-radius:var(--r-ctl);box-shadow:inset 0 -4px 0 var(--sun-d);padding:12px 26px 15px;
+  transition:transform 160ms var(--ease-out),filter 160ms ease,box-shadow 160ms ease}
+.btn:not(:disabled):active{transform:scale(.97);box-shadow:inset 0 -2px 0 var(--sun-d)}
+.btn.coral{background:var(--sun);color:var(--ink);box-shadow:inset 0 -4px 0 var(--sun-d)}
+.btn.coral:not(:disabled):active{box-shadow:inset 0 -2px 0 var(--sun-d)}
+#hostCard:not(.first) .btn:not(.coral),#hostCard #resumeBtn,#joinCard.second .btn{background:transparent;color:var(--text);box-shadow:inset 0 0 0 1.5px var(--edge)}
+.btn.mint{background:var(--mint);color:var(--ink);box-shadow:inset 0 -4px 0 var(--mint-d)}
+.btn.ghost{background:transparent;color:var(--text);border:0;box-shadow:inset 0 0 0 1.5px var(--edge);font-size:18px}
+@media (hover:hover) and (pointer:fine){.btn:not(:disabled):hover{filter:brightness(1.06)}.btn.ghost:not(:disabled):hover{background:rgba(255,255,255,.04)}}
+.btn:disabled{opacity:.45}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--sun);outline-offset:3px}
+
+/* inputs */
+input[type=text]{background:var(--field);border:1.5px solid var(--edge);border-radius:var(--r-ctl);transition:border-color 160ms ease,box-shadow 160ms ease}
+input[type=text]:focus{border-color:var(--sun);box-shadow:0 0 0 3px rgba(254,180,31,.18)}
+.tool{border:1.5px solid var(--edge);background:var(--plum);border-radius:var(--r-ctl);transition:transform 140ms var(--ease-out)}
+.tool:active{transform:scale(.95)}
+
+/* small chips and the top bar */
+.pill{background:var(--plum);border:1px solid var(--line2)}
+.snd{background:var(--plum);border:1px solid var(--line2);transition:transform 140ms var(--ease-out),background-color 160ms ease}
+.snd:active{transform:scale(.94)}
+.snd.endbtn{color:var(--danger);border-color:rgba(239,102,97,.55);background:transparent;margin-inline-start:14px}
+.snd.sure{background:var(--danger);border-color:var(--danger);color:var(--ink)}
+.phead{background:rgba(16,17,39,.6);border:1px solid var(--line);border-radius:16px;padding:6px 8px;backdrop-filter:blur(6px)}
+
+/* choices */
+.segb{border:1.5px solid var(--line2);border-radius:12px;transition:transform 140ms var(--ease-out),background-color 160ms ease,border-color 160ms ease}
+.segb:active{transform:scale(.96)}
+.segb[aria-pressed="true"]{background:rgba(254,180,31,.12);color:var(--sun);border-color:var(--sun)}
+.optrow{background:var(--plum);border:1px solid var(--line)}
+.avopt{background:var(--plum);transition:transform 160ms var(--ease-out),border-color 160ms ease}
+.avopt:active{transform:scale(.94)}
+.avopt.on{border-color:var(--sun);transform:scale(1.06);box-shadow:0 0 0 3px rgba(254,180,31,.25)}
+.pbtn{transition:transform 140ms var(--ease-out)}.pbtn:active{transform:scale(.97);box-shadow:none}
+.lcg{transition:transform 140ms var(--ease-out)}.lcg:active{transform:scale(.96)}
+
+/* landing */
+.home .steps li{background:var(--night2);border:1px solid var(--line);border-radius:14px}
+.home .steps li span{animation:none}
+.notice{background:rgba(112,221,177,.1);border:1px solid rgba(112,221,177,.5)}
+.waitline{background:rgba(254,180,31,.08);border:1px dashed rgba(254,180,31,.4)}
+.howto{background:var(--plum);border:1px solid var(--line)}
+.homefoot a{color:var(--sky)}
+.roomchip{background:var(--sun)}
+.code{color:var(--paper);text-shadow:0 4px 0 rgba(0,0,0,.35)}
+.qrbox{box-shadow:0 0 0 6px rgba(254,180,31,.18),0 10px 30px rgba(0,0,0,.35)}
+.sheet{background:rgba(8,9,22,.72)}
+.sheet-card{background:var(--night2);border:1px solid var(--line2);border-radius:24px;animation:sheetIn 260ms var(--ease-out) both}
+@keyframes sheetIn{from{opacity:0;transform:translateY(16px) scale(.98)}to{opacity:1;transform:none}}
+.betatag{background:var(--mint)}
+.lobtitle{color:var(--sun)}
+
+/* the logo keeps its look; it only floats a little */
+.logo b{animation:logoFloat 5s ease-in-out infinite}
+@keyframes logoFloat{0%,100%{transform:rotate(-4deg) translateY(0)}50%{transform:rotate(-3deg) translateY(-5px)}}
+.logo small{background:transparent;color:var(--muted);font-family:var(--body);font-weight:800;font-size:clamp(15px,calc(var(--sw)*0.03),19px);padding:0;transform:none}
+.emoji{animation:emojiFloat 4s ease-in-out infinite}
+@keyframes emojiFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+
+/* a new screen eases in: short, ease-out, a light stagger, no bounce */
+#root>*{animation:rise 280ms var(--ease-out) both}
+#root>*:nth-child(2){animation-delay:40ms}#root>*:nth-child(3){animation-delay:70ms}#root>*:nth-child(4){animation-delay:95ms}#root>*:nth-child(n+5){animation-delay:115ms}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+#root>.hbar,#root>.phead{animation:fadeIn 200ms ease both}
+@keyframes fadeIn{from{opacity:0}}
+
+/* ———————— سهيل, the little guide ———————— */
+.buddy{display:flex;align-items:flex-end;gap:12px;--bs:96px}
+.buddy.sm{--bs:58px;align-items:flex-start}
+.buddy.lg{--bs:150px}
+.buddy-fig{flex:none;width:var(--bs);height:calc(var(--bs)*1.17);display:block}
+.bdy{width:100%;height:100%;overflow:visible;display:block}
+.bdy .b-body{animation:bFloat 3.6s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%}
+.bdy .b-shadow{animation:bShadow 3.6s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.bdy .b-eyes{animation:bBlink 5.2s infinite;transform-box:fill-box;transform-origin:center}
+.bdy .b-star{animation:bTwinkle 2.8s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.bdy .b-armR{transform-box:fill-box;transform-origin:0% 100%}
+.bdy .b-mouth{transform-box:fill-box;transform-origin:center}
+@keyframes bFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes bShadow{0%,100%{transform:scale(1);opacity:.28}50%{transform:scale(.86);opacity:.18}}
+@keyframes bBlink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.12)}}
+@keyframes bTwinkle{0%,100%{transform:scale(1) rotate(0)}50%{transform:scale(1.18) rotate(12deg)}}
+/* hello: it waves when it first shows up, and moves its mouth while a line is new */
+.buddy .b-armR{animation:bWave 1.6s var(--ease-io) .25s 2}
+@keyframes bWave{0%,100%{transform:rotate(0)}25%{transform:rotate(-22deg)}50%{transform:rotate(6deg)}75%{transform:rotate(-16deg)}}
+.buddy.talk .b-mouth{animation:bTalk 260ms ease-in-out 5}
+@keyframes bTalk{50%{transform:scaleY(1.9) scaleX(.85)}}
+.buddy .bubble{position:relative;background:var(--paper);color:var(--ink);font-weight:800;line-height:1.55;border-radius:18px 18px 4px 18px;
+  padding:10px 16px;font-size:clamp(16px,calc(var(--sw)*0.018),21px);max-width:44ch;box-shadow:0 8px 20px rgba(0,0,0,.25);
+  animation:bubIn 240ms var(--ease-out) both;transform-origin:100% 100%}
+.buddy.sm .bubble{border-radius:4px 18px 18px 18px;transform-origin:100% 0;font-size:16px}
+.buddy .bubble.fresh{animation:bubNext 240ms var(--ease-out) both}
+@keyframes bubIn{from{opacity:0;transform:scale(.94) translateY(4px)}to{opacity:1;transform:none}}
+@keyframes bubNext{from{opacity:.4;transform:translateY(3px)}to{opacity:1;transform:none}}
+.buddy .bstep{display:inline-block;margin-inline-end:8px;font-size:.78em;color:#6b5f8f;font-weight:800;font-variant-numeric:tabular-nums}
+.host-say.buddy{align-items:flex-start}
+.hero .buddy.greet{margin-top:18px;justify-content:center}
+.hero .buddy.greet .bubble{max-width:30ch}
+/* the big screen's lobby: سهيل reads the rules one by one, big enough for the couch */
+.lobrules-buddy{--bs:clamp(84px,calc(var(--sh)*0.15),130px);align-items:center}
+.lobrules-buddy .bubble{font-size:clamp(18px,calc(var(--sh)*0.03),26px);max-width:none;flex:1;min-height:3.4em;display:flex;align-items:center;flex-wrap:wrap}
+.phone-howto{margin:6px 0}
+.phone-howto .bubble{flex:1;min-height:4.8em}
+
+@media (prefers-reduced-motion: reduce){
+  #root>*,.sheet-card,.logo b,.emoji,.bdy *,.buddy .bubble{animation:none!important}
+  .buddy .bubble.fresh{animation:fadeIn 200ms ease both!important}
+}
+
+/* 🐢 lite mode (slow connection / weak phone): no sky canvas, no blur, no looping animations */
+body.lite #artbg,body.lite #artfx{display:none}
+body.lite .phead{backdrop-filter:none}
+body.lite *,body.lite *::before,body.lite *::after{animation-iteration-count:1!important;transition-duration:.08s!important}
+body.lite .logo b,body.lite .emoji,body.lite .bdy *{animation:none!important}
+body.lite #root>*{animation-duration:.15s!important}
+
+/* a game's themed backdrop stays, but quiet: low, desaturated, under a night veil, so the question leads */
+#themebg .tlayer.on{opacity:.38;filter:saturate(.55)}
+#themebg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(16,17,39,.55),rgba(16,17,39,.75))}
+#themebg .tbig{opacity:.06}
+.phone-howto .bubble{min-height:3.4em}
+/* "you are the host" is a label, not a button */
+.leadtag{background:transparent!important;color:var(--sun)!important;box-shadow:none!important;border:0!important;padding:2px 0!important;font-size:15px!important;text-align:center}

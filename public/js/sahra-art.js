@@ -19,12 +19,14 @@
   const still = matchMedia("(prefers-reduced-motion: reduce)");
   /* 🐢 lite mode: on a slow connection, with data saver on, on a weak phone, or when the page can't keep up
      (frames too slow), the moving sky and the heavy effects switch off so the game itself stays in sync.
-     body.lite also turns off the CSS animations and glass blur (sahra-art.css). */
+     body.lite also turns off the CSS animations and glass blur (sahra-calm.css). */
   const net = navigator.connection || {};
   let lite = !!(net.saveData || /(^|-)2g$|^3g$/.test(net.effectiveType || "") || (navigator.deviceMemory && navigator.deviceMemory <= 2));
   const goLite = why => { if (lite && document.body.classList.contains("lite")) return; lite = true; document.body.classList.add("lite"); running = false; cv.remove(); fxc.remove(); try { console.info("sahra: lite mode (" + why + ")"); } catch (e) {} };
   if (net.addEventListener) net.addEventListener("change", () => { if (net.saveData || /(^|-)2g$|^3g$/.test(net.effectiveType || "")) goLite("network"); });
-  const PAL = ["#ffcc33", "#ff4f6d", "#2ee6a6", "#4cc2ff", "#b98cff", "#ff9a3c", "#ff7fd0", "#a8e05f", "#7fe9ff"];
+  const PAL = ["#f5c761", "#f18b71", "#70ddb1", "#74c2ee", "#feb41f"]; // fireworks and sparkles (celebrations)
+  // the calm night (Dec 2026 redesign): a quiet sky, a warm glow, slow stars; colour is saved for the game
+  const SKY = ["#feb41f", "#6b5cd6", "#f18b71"];
   const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
   let W = 0, H = 0, dpr = 1, small = false, items = [], orbs = [], stars = [], sparks = [], rockets = [], comet = null;
   let hue = 0, tint = null, tintA = 0, mx = 0, my = 0, pmx = 0, pmy = 0, last = 0, running = false, kick = 0;
@@ -36,16 +38,16 @@
     for (const c of [cv, fxc]) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
     g.setTransform(dpr, 0, 0, dpr, 0, 0); f.setTransform(dpr, 0, 0, dpr, 0, 0);
     const area = W * H / (small ? 9000 : 16000);
-    orbs = Array.from({ length: small ? 5 : 8 }, () => ({ x: rnd(0, W), y: rnd(0, H), r: rnd(.18, .38) * Math.max(W, H), c: pick(PAL), a: rnd(0, 6.28), s: rnd(.0006, .0016) }));
-    stars = Array.from({ length: Math.min(160, Math.round(area * .9)) }, () => ({ x: rnd(0, W), y: rnd(0, H), r: rnd(.5, 1.8), t: rnd(0, 6.28), s: rnd(.01, .04) }));
-    items = Array.from({ length: Math.min(small ? 18 : 34, Math.round(area * .22) + 8) }, () => piece(true));
+    orbs = Array.from({ length: small ? 2 : 3 }, (_, i) => ({ x: rnd(0, W), y: i ? rnd(H * .4, H) : rnd(0, H * .3), r: rnd(.22, .4) * Math.max(W, H), c: SKY[i % SKY.length], a: rnd(0, 6.28), s: rnd(.0006, .0016) }));
+    stars = Array.from({ length: Math.min(90, Math.round(area * .5)) }, () => ({ x: rnd(0, W), y: rnd(0, H), r: rnd(.5, 1.8), t: rnd(0, 6.28), s: rnd(.01, .04) }));
+    items = Array.from({ length: Math.min(small ? 8 : 14, Math.round(area * .08) + 4) }, () => piece(true));
   }
   // a floating thing: star, ribbon, balloon, ring, sparkle, dot or a little triangle
   function piece(anywhere) {
-    const kind = pick(["star", "star", "ribbon", "ribbon", "balloon", "ring", "spark", "spark", "dot", "tri"]);
+    const kind = pick(["star", "spark", "dot", "dot"]);
     const z = rnd(.45, 1.15);
-    return { kind, z, x: rnd(0, W), y: anywhere ? rnd(0, H) : H + 60, c: pick(PAL), c2: pick(PAL), r: (kind === "balloon" ? rnd(14, 24) : rnd(6, 14)) * z,
-      vy: -rnd(.12, .45) * z, sway: rnd(.4, 1.4), ph: rnd(0, 6.28), rot: rnd(0, 6.28), vr: rnd(-.012, .012), a: rnd(.35, .85) };
+    return { kind, z, x: rnd(0, W), y: anywhere ? rnd(0, H) : H + 60, c: pick(["#f9f5ec", "#f5c761", "#ffdba5"]), c2: "#f5c761", r: rnd(3, 7) * z,
+      vy: -rnd(.05, .18) * z, sway: rnd(.3, .9), ph: rnd(0, 6.28), rot: rnd(0, 6.28), vr: rnd(-.006, .006), a: rnd(.18, .45) };
   }
 
   // the sky is painted small (1/6 size) and stretched: soft, dreamy edges for free, and very cheap to draw
@@ -54,15 +56,15 @@
     const w = Math.max(32, Math.round(W / 6)), h = Math.max(32, Math.round(H / 6));
     if (sb.width !== w || sb.height !== h) { sb.width = w; sb.height = h; }
     const k = w / W;
-    const top = `hsl(${252 + Math.sin(t * .00007) * 22},66%,${15 + Math.sin(t * .0001) * 3}%)`;
-    const bot = `hsl(${300 + Math.sin(t * .00005 + 1) * 34},62%,${12 + Math.cos(t * .00009) * 3}%)`;
+    const top = `hsl(${236 + Math.sin(t * .00005) * 6},42%,${11 + Math.sin(t * .00008) * 1.2}%)`;
+    const bot = `hsl(${250 + Math.sin(t * .00004 + 1) * 8},38%,${8 + Math.cos(t * .00007) * 1}%)`;
     const gr = sg.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, top); gr.addColorStop(1, bot);
     sg.globalCompositeOperation = "source-over"; sg.globalAlpha = 1; sg.fillStyle = gr; sg.fillRect(0, 0, w, h);
     sg.globalCompositeOperation = "lighter";
     // aurora: wide soft ribbons of colour that wave slowly
-    for (let i = 0; i < 3; i++) {
-      const col = PAL[(i * 3 + Math.floor(t / 11000)) % PAL.length], y0 = h * (.16 + i * .22), amp = h * .08, th = h * .09;
-      sg.fillStyle = col + "26";
+    for (let i = 0; i < 1; i++) {
+      const col = "#6b5cd6", y0 = h * .22, amp = h * .06, th = h * .08;
+      sg.fillStyle = col + "12";
       for (let x = 0; x <= w; x += 2) {
         const y = y0 + Math.sin(x / k * .004 + t * .00028 * (i + 1) + i) * amp + Math.sin(x / k * .011 - t * .0004) * amp * .35;
         sg.fillRect(x, y - th / 2, 2, th);
@@ -71,13 +73,13 @@
     if (tint && tintA > .01) { const rg = sg.createRadialGradient(w / 2, h * .35, 0, w / 2, h * .35, Math.max(w, h) * .7); rg.addColorStop(0, tint + "66"); rg.addColorStop(1, tint + "00"); sg.globalAlpha = tintA; sg.fillStyle = rg; sg.fillRect(0, 0, w, h); sg.globalAlpha = 1; }
     for (const o of orbs) {
       o.a += o.s * 16; const x = (o.x + Math.cos(o.a) * 60 + pmx * 18) * k, y = (o.y + Math.sin(o.a * .8) * 40 + pmy * 18) * k, r = o.r * k;
-      const rg = sg.createRadialGradient(x, y, 0, x, y, r); rg.addColorStop(0, o.c + "3a"); rg.addColorStop(1, o.c + "00");
+      const rg = sg.createRadialGradient(x, y, 0, x, y, r); rg.addColorStop(0, o.c + "1c"); rg.addColorStop(1, o.c + "00");
       sg.fillStyle = rg; sg.beginPath(); sg.arc(x, y, r, 0, 6.28); sg.fill();
     }
     g.globalCompositeOperation = "source-over"; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
     g.drawImage(sb, 0, 0, W, H);
     // twinkles stay sharp, on the full-size canvas
-    for (const s of stars) { s.t += s.s; const a = .25 + .75 * Math.max(0, Math.sin(s.t)); g.globalAlpha = a * .85; g.fillStyle = "#fff"; g.fillRect(s.x + pmx * 6, s.y + pmy * 6, s.r, s.r); }
+    for (const s of stars) { s.t += s.s; const a = .25 + .75 * Math.max(0, Math.sin(s.t)); g.globalAlpha = a * .6; g.fillStyle = "#f9f5ec"; g.fillRect(s.x + pmx * 6, s.y + pmy * 6, s.r, s.r); }
     g.globalAlpha = 1;
   }
 
@@ -129,7 +131,7 @@
       if (p.y < -60) Object.assign(p, piece(false));
       drawPiece(p, now);
     }
-    if (!comet && Math.random() < .0025 * dt) comet = { x: rnd(W * .2, W), y: rnd(0, H * .35), vx: -rnd(7, 11), vy: rnd(2, 4), life: 70 };
+    if (!comet && Math.random() < .0006 * dt) comet = { x: rnd(W * .2, W), y: rnd(0, H * .35), vx: -rnd(7, 11), vy: rnd(2, 4), life: 70 };
     if (comet) {
       g.globalCompositeOperation = "lighter";
       const cg = g.createLinearGradient(comet.x, comet.y, comet.x - comet.vx * 14, comet.y - comet.vy * 14); cg.addColorStop(0, "rgba(255,255,255,.9)"); cg.addColorStop(1, "rgba(255,255,255,0)");
