@@ -148,3 +148,52 @@ body.lite #root>*{animation-duration:.15s!important}
 .phone-howto .bubble{min-height:3.4em}
 /* "you are the host" is a label, not a button */
 .leadtag{background:transparent!important;color:var(--sun)!important;box-shadow:none!important;border:0!important;padding:2px 0!important;font-size:15px!important;text-align:center}
+
+/* ———————— motion pieces (from the owner's references, Dec 2026) ———————— */
+/* 1) game cards drifting in 3D space behind the home title; they lean toward the pointer */
+.hero{position:relative;isolation:isolate}
+.float3d{position:absolute;z-index:-1;left:50%;top:-30px;width:min(1100px,100vw);height:min(420px,70vw);transform:translateX(-50%);perspective:900px;pointer-events:none}
+.f3world{position:absolute;inset:0;transform-style:preserve-3d;will-change:transform}
+.f3{position:absolute;left:var(--x);top:var(--y);width:clamp(64px,8vw,104px);aspect-ratio:3/4;border-radius:14px;background:var(--c);color:var(--ink);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;box-shadow:0 18px 40px rgba(0,0,0,.45);
+  transform:translate3d(0,0,var(--z)) rotateY(var(--ry)) rotateZ(var(--rz));opacity:.62;
+  animation:f3drift var(--d) ease-in-out var(--dl) infinite alternate}
+.f3 span{font-size:clamp(22px,3vw,36px);line-height:1}
+.f3 b{font-family:var(--body);font-weight:800;font-size:clamp(9px,1vw,13px);text-align:center;padding:0 4px}
+@keyframes f3drift{from{transform:translate3d(0,0,var(--z)) rotateY(var(--ry)) rotateZ(var(--rz))}
+  to{transform:translate3d(12px,-18px,calc(var(--z) + 90px)) rotateY(calc(var(--ry) * -.6)) rotateZ(calc(var(--rz) * -1))}}
+@media (max-width:620px){.float3d{top:-10px;height:300px}.f3{opacity:.32}}
+
+/* 2) the light picks a game: the games on a ring that turns in 3D, slows down, and the chosen one comes forward */
+.ringov{position:fixed;inset:0;z-index:70;background:rgba(8,9,22,.78);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;
+  animation:fadeIn 220ms ease both}
+.ringov.out{opacity:0;transition:opacity 220ms ease}
+.ringstage{width:100%;height:min(46vh,420px);perspective:1100px;display:flex;align-items:center;justify-content:center}
+.ring{position:relative;width:150px;height:190px;transform-style:preserve-3d}
+.rcard{position:absolute;inset:0;border-radius:18px;background:var(--c);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+  box-shadow:0 20px 40px rgba(0,0,0,.4);backface-visibility:hidden}
+.rcard span{font-size:64px;line-height:1}.rcard b{font-family:var(--body);font-weight:800;font-size:20px;text-align:center;padding:0 8px}
+.rcard.win{outline:4px solid var(--paper);outline-offset:4px;filter:brightness(1.08)}
+.ringcap{margin:0}
+
+/* 3) the halftone sea is drawn in the sky canvas (sahra-art.js) */
+
+/* 4) a palm grows from the sand while the phone waits for the big screen */
+.palm{width:150px;margin:18px auto 6px}
+.palm svg{width:100%;height:auto;overflow:visible}
+.pm-sand{fill:rgba(254,180,31,.16)}
+.pm-trunk{fill:none;stroke:#c99a5b;stroke-width:7;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;animation:pmGrow 1100ms var(--ease-out) 150ms forwards}
+.pm-leaf{fill:none;stroke:#70ddb1;stroke-width:6;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;transform-box:view-box;transform-origin:80px 64px;
+  animation:pmGrow 700ms var(--ease-out) calc(1100ms + var(--i) * 90ms) forwards,pmSway 4.5s ease-in-out calc(2200ms + var(--i) * 200ms) infinite}
+.pm-date{fill:#f18b71;opacity:0;animation:pmPop 300ms var(--ease-out) calc(1900ms + var(--i,0) * 120ms) forwards}
+@keyframes pmGrow{to{stroke-dashoffset:0}}
+@keyframes pmSway{0%,100%{transform:rotate(0)}50%{transform:rotate(3deg)}}
+@keyframes pmPop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+.pm-date{transform-box:fill-box;transform-origin:center}
+
+@media (prefers-reduced-motion: reduce){
+  .f3,.f3world{animation:none!important;transform:translate3d(0,0,var(--z)) rotateY(var(--ry)) rotateZ(var(--rz))}
+  .pm-trunk,.pm-leaf{animation:none!important;stroke-dashoffset:0}.pm-date{animation:none!important;opacity:1}
+}
+body.lite .float3d{display:none}
+body.lite .pm-trunk,body.lite .pm-leaf{animation:none!important;stroke-dashoffset:0}body.lite .pm-date{opacity:1;animation:none!important}

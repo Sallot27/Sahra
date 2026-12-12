@@ -81,6 +81,32 @@
     // twinkles stay sharp, on the full-size canvas
     for (const s of stars) { s.t += s.s; const a = .25 + .75 * Math.max(0, Math.sin(s.t)); g.globalAlpha = a * .6; g.fillStyle = "#f9f5ec"; g.fillRect(s.x + pmx * 6, s.y + pmy * 6, s.r, s.r); }
     g.globalAlpha = 1;
+    waves(t);
+  }
+
+  // a field of small dots across the lower sky, swelling and fading in slow waves (a halftone sea):
+  // movement without colour. Dots are grouped by brightness so the canvas changes paint only 5 times.
+  const WB = [[], [], [], [], []];
+  function waves(t) {
+    const sp = small ? 24 : 20, y0 = H * .42, cols = Math.ceil(W / sp) + 1, rows = Math.ceil((H - y0) / sp) + 1;
+    for (const b of WB) b.length = 0;
+    const tt = t * .001;
+    for (let r = 0; r < rows; r++) {
+      const y = y0 + r * sp, fade = Math.min(1, r / 6);
+      for (let c = 0; c < cols; c++) {
+        const x = c * sp;
+        const v = Math.sin(x * .0055 + tt * .45) + Math.sin(y * .012 - tt * .6 + x * .002) + .7 * Math.sin((x - y) * .004 + tt * .3);
+        const n = (v + 2.7) / 5.4 * fade; // 0..1
+        if (n < .32) continue;
+        WB[Math.min(4, Math.floor((n - .32) / .68 * 5))].push(x + pmx * 4, y + pmy * 4, n);
+      }
+    }
+    for (let b = 0; b < 5; b++) {
+      const L = WB[b]; if (!L.length) continue;
+      g.globalAlpha = .05 + b * .045; g.fillStyle = b > 2 ? "#ffdba5" : "#b7b9e8";
+      for (let i = 0; i < L.length; i += 3) { const s = 1 + L[i + 2] * 2.6; g.fillRect(L[i] - s / 2, L[i + 1] - s / 2, s, s); }
+    }
+    g.globalAlpha = 1;
   }
 
   function star(c, x, y, r, n = 5, inner = .45) {

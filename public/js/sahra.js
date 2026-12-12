@@ -654,7 +654,7 @@ function landing(msg,hostMsg){
   const notice=flag.has("ended")?"👋 انتهت السهرة، وانحذفت الغرفة وكل الصور منها.":flag.has("left")?"🚪 طلعت من الغرفة، وانحذفت صورتك.":flag.has("gone")?"⌛ الغرفة انتهت لأن الشاشة الكبيرة كانت مقفلة فترة طويلة. افتحوا سهرة جديدة.":"";
   if(notice){try{history.replaceState(null,"",location.pathname)}catch(_){}}
   root.innerHTML=`
-  <div class="col center hero" style="padding-top:14px"><div class="logo"><span class="nose">🎉</span><b>سهرة</b><small>ألعاب جماعية بالعربي</small></div>
+  <div class="col center hero" style="padding-top:14px">${float3dHTML()}<div class="logo"><span class="nose">🎉</span><b>سهرة</b><small>ألعاب جماعية بالعربي</small></div>
     ${buddyHTML(viaQr?["هلا! أنا سهيل 👋 اكتب اسمك واختر صورتك، وتدخل على طول"]:["هلا! أنا سهيل 👋 أنا اللي أشرح لكم الألعاب","افتحوا السهرة على التلفزيون، والكل يدخل من جواله","٢١ لعبة… أسئلة ورسم وتخمين وضحك"],"","greet")}</div>
   ${notice?`<p class="notice" role="status">${esc(notice)}</p>`:""}
   ${viaQr?"":`<ol class="steps" aria-label="كيف تشتغل سهرة"><li><span>📺</span>افتح «سهرة» على التلفزيون أو الكمبيوتر</li><li><span>📱</span>كل واحد يصوّر الكود بجواله</li><li><span>🎉</span>اختاروا لعبة والعبوا!</li></ol>`}
@@ -680,6 +680,7 @@ function landing(msg,hostMsg){
   </div>
   ${viaQr?`<button class="btn ghost wide" id="showHost" type="button">📺 أبغى أفتح شاشة كبيرة جديدة</button>`:""}
   <footer class="homefoot note center"><span>👨‍👩‍👧 محتوى عائلي، ويُفضَّل إشراف الكبار على الأطفال دون ١٣ سنة.</span><a href="/privacy">سياسة الخصوصية وشروط الاستخدام</a></footer>`;
+  float3dTilt();
   $("hostBtn").onclick=async e=>{initAudio();if(CFG.hostCode){ST.hcode=clip($("hcodeIn").value,40).toUpperCase();if(!ST.hcode){$("hmsg").textContent="اكتب رمز الشراء أول.";return}saveST()}e.target.disabled=true;e.target.textContent="جاري التجهيز…";
     dropHost();
     const err=await connect(true);if(err)return landing("",err);saveST();startHost()};
@@ -947,8 +948,23 @@ function spotOn(id,secs){const box=$("shelf"),el=box&&box.querySelector(`[data-g
   Object.assign(bm.style,{left:lx-w/2+"px",top:ly+"px",width:w+"px",height:L+"px",transform:`rotate(${Math.atan2(-dx,dy)}rad)`})}
 function wheelPaint(){const box=$("shelf");if(!box)return;box.classList.toggle("dark",!!H.wheel.dark);if(H.wheel.dark&&H.wheel.sel)spotOn(H.wheel.sel,0)}
 function wheelSelect(id){if(H.wheel.spinning)return;H.wheel.sel=id;H.wheel.dark=false;wheelPaint();sfx.pop();wheelShow()}
+/* the games on a ring that turns in 3D and slows down until the chosen one faces the room */
+function ringPick(gs,pickId,done){
+  if(document.body.classList.contains("lite")||matchMedia("(prefers-reduced-motion: reduce)").matches||!Element.prototype.animate)return false;
+  const n=gs.length,ang=360/n,R=Math.round(Math.max(300,n*190/(2*Math.PI))),k=gs.findIndex(g=>g.id===pickId);
+  const ov=document.createElement("div");ov.className="ringov";ov.setAttribute("aria-hidden","true");
+  ov.innerHTML=`<div class="ringstage"><div class="ring">${gs.map((g,i)=>`<div class="rcard" style="transform:rotateY(${i*ang}deg) translateZ(${R}px);--c:${OPTC[i%OPTC.length]}"><span>${g.emoji}</span><b>${esc(g.name)}</b></div>`).join("")}</div></div><p class="ringcap">${buddyHTML("خلّوني أختار لكم… 🎲","sm")}</p>`;
+  document.body.appendChild(ov);
+  const ring=ov.querySelector(".ring"),end=-(360*3+k*ang),D=4800;
+  const an=ring.animate([{transform:`translateZ(${-R}px) rotateX(-8deg) rotateY(0deg)`},{transform:`translateZ(${-R}px) rotateX(-8deg) rotateY(${end}deg)`}],{duration:D,easing:"cubic-bezier(.15,.75,.2,1)",fill:"forwards"});
+  let front=-1;const watch=()=>{if(an.playState==="finished")return;const p=an.effect.getComputedTiming().progress||0,f=Math.round(-end*p/ang)%n;if(f!==front){front=f;sfx.tick()}requestAnimationFrame(watch)};watch();
+  an.onfinish=()=>{ov.querySelectorAll(".rcard")[k].classList.add("win");sfx.tada();
+    setTimeout(()=>{ov.classList.add("out");setTimeout(()=>ov.remove(),260);done()},1400)};
+  return true}
 function wheelSpin(){if(H.wheel.spinning)return;const gs=wheelGames();if(gs.length<2)return;
-  const pickId=pick(gs.filter(g=>g.id!==H.wheel.sel)).id;H.wheel.spinning=true;H.wheel.sel=null;H.wheel.dark=true;
+  const pickId=pick(gs.filter(g=>g.id!==H.wheel.sel)).id;H.wheel.spinning=true;
+  if(ringPick(gs,pickId,()=>{H.wheel.spinning=false;H.wheel.sel=pickId;H.wheel.dark=true;wheelShow();wheelPaint()}))return;
+  H.wheel.sel=null;H.wheel.dark=true;
   wheelShow();const box=$("wsel");if(box)box.innerHTML=`<p class="big center">🔦…</p>`;
   const sh=$("shelf");if(sh)sh.classList.add("dark");
   // the light jumps from book to book, slowing down until it stops on the chosen one
@@ -982,6 +998,22 @@ const troupe=(ids,doneSet,artist)=>`<div class="troupe bdtroupe">${ids.map(id=>{
   return`<div class="bdt ${st}">${bodyOf(id,st==="art"?"paint":st==="ok"?"cheer":st==="wait"?"think":"idle","xs")}${st==="ok"?'<b class="bdt-ok">✓</b>':""}</div>`}).join("")}</div>`;
 function ringHTML(){const t=tl(),c=2*Math.PI*42,off=c*(1-t/Math.max(1,H.total));
   return`<div class="ring ${t<=10?"low":""}" id="ring"><svg width="96" height="96" viewBox="0 0 96 96"><circle cx="48" cy="48" r="42" fill="none" stroke="#3d2c86" stroke-width="9"/><circle id="ringArc" cx="48" cy="48" r="42" fill="none" stroke="${t<=10?"#ff4f6d":"#ffcc33"}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${off}" style="transition:stroke-dashoffset .25s linear"/></svg><b id="ringT">${t}</b></div>`}
+/* Game cards drifting in space behind the home page title (3D, slow, they lean toward the pointer). */
+const F3=[["🤥","فبركة","#f5c761",2,4,-120,-18,-6],["🎨","ارسمها","#74c2ee",80,2,-260,22,5],["🔠","حروف","#70ddb1",92,28,-60,-26,-4],["🏆","كأس العلم","#f18b71",16,30,-200,18,7],
+  ["🎡","عجلة الحظ","#b3a6f0",78,56,-340,-14,-3],["🕵️","برا السالفة","#f2a3c7",4,58,-300,26,4],["😂","لا تضحك","#f3d28f",90,82,-420,-8,2],["🎩","مافيا","#8fd3f0",18,84,-520,12,-5]];
+function float3dHTML(){return`<div class="float3d" aria-hidden="true"><div class="f3world">${F3.map(([e,n,c,x,y,z,ry,rz],i)=>
+  `<div class="f3" style="--x:${x}%;--y:${y}%;--z:${z}px;--ry:${ry}deg;--rz:${rz}deg;--c:${c};--d:${9+i%4*2.5}s;--dl:-${i*1.7}s"><span>${e}</span><b>${n}</b></div>`).join("")}</div></div>`}
+function float3dTilt(){const w=document.querySelector(".f3world");if(!w||!matchMedia("(hover:hover) and (pointer:fine)").matches||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  let tx=0,ty=0,x=0,y=0,raf=0;const tick=()=>{x+=(tx-x)*.06;y+=(ty-y)*.06;w.style.transform=`rotateX(${-y*8}deg) rotateY(${x*12}deg)`;
+    raf=Math.abs(tx-x)+Math.abs(ty-y)>.002&&document.contains(w)?requestAnimationFrame(tick):0};
+  addEventListener("pointermove",e=>{tx=e.clientX/innerWidth-.5;ty=e.clientY/innerHeight-.5;if(!raf)raf=requestAnimationFrame(tick)},{passive:true})}
+
+/* a palm that grows from the sand while the phone waits: a seed, a trunk, then the fronds open */
+function palmHTML(){return`<div class="palm" aria-hidden="true"><svg viewBox="0 0 160 150"><ellipse class="pm-sand" cx="80" cy="138" rx="60" ry="8"/>
+<path class="pm-trunk" d="M80 136 C78 112 84 92 80 64" pathLength="1"/>
+${[[-62,-14],[-30,-34],[0,-40],[30,-34],[62,-14]].map(([dx,dy],i)=>`<path class="pm-leaf" style="--i:${i}" d="M80 64 Q${80+dx*.5} ${64+dy-10} ${80+dx} ${64+dy+22}" pathLength="1"/>`).join("")}
+<circle class="pm-date" cx="74" cy="70" r="4"/><circle class="pm-date" cx="86" cy="71" r="4" style="--i:1"/></svg></div>`}
+
 /* سهيل: the evening's little guide. A lantern-shaped robot (named after Canopus, the bright evening star) who
    floats, blinks, waves and talks in a bubble: the quips, how each game is played, and what to do next. */
 const BUDDY_SVG=`<svg class="bdy" viewBox="0 0 120 140" aria-hidden="true" focusable="false"><g class="b-body">
@@ -1514,7 +1546,7 @@ function renderPlayer(){
   const idx=v&&Array.isArray(v.order)?v.order.indexOf(myPeer):-1;
   const c=idx>=0?COLORS[idx%COLORS.length]:"#a99bd9",f=avImg(v&&v.av&&v.av[myPeer],idx>=0?FACES[idx%FACES.length]:"🙂");
   const head=`<div class="phead"><span class="me"><div class="av sm" style="--c:${c}">${f}</div><span>${esc(ST.nick)}</span></span><span class="row" style="gap:6px"><span class="pill" style="direction:ltr">${esc(ST.code)}</span>${v&&v.game&&GAMES[v.game]&&v.ph!=="menu"?`<button class="leavebtn help" data-rules="${esc(v.game)}" type="button" aria-label="طريقة اللعب">؟</button>`:""}<button class="leavebtn" data-leave="1" type="button" aria-label="اطلع من الغرفة">🚪 اطلع</button></span></div>`;
-  if(!v){if(ME.lastKey!=="none"){ME.lastKey="none";root.innerHTML=head+`<div class="skel" aria-hidden="true"><i></i><i></i><i class="s"></i></div><p class="big">بانتظار الشاشة الكبيرة…</p><p class="note center">🔐 دخلت الغرفة بأمان. أول ما تتحرك الشاشة يطلع لك كل شي هنا</p>`}return}
+  if(!v){if(ME.lastKey!=="none"){ME.lastKey="none";root.innerHTML=head+`${palmHTML()}<p class="big">بانتظار الشاشة الكبيرة…</p><p class="note center">🔐 دخلت الغرفة بأمان. أول ما تتحرك الشاشة يطلع لك كل شي هنا</p>`}return}
   if(myPeer&&Array.isArray(v.kick)&&v.kick.includes(myPeer)){ME.lost=true;rememberKick(ST.code);try{pusher&&pusher.disconnect()}catch(_){}
     root.innerHTML=`<div class="emoji">🚪</div><p class="big">تم إخراجك من الغرفة</p><p class="note center">المضيف أخرجك من هذي السهرة.</p><a class="btn wide" href="/" style="text-align:center;text-decoration:none">الصفحة الرئيسية</a>`;return}
   if(v.paused){leadBar(v,v.lead===myPeer);if(ME.lastKey!=="paused"){ME.lastKey="paused";root.innerHTML=head+`<div class="emoji">⏸️</div><p class="big">اللعبة متوقفة</p><p class="note center">استريحوا شوي… بنكمل من نفس المكان 😌</p>`}return}
