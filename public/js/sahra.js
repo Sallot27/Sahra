@@ -915,7 +915,7 @@ const portraitNow=()=>document.body.classList.contains("portrait");
 function boxesHTML(){const gs=wheelGames();
   return`<div class="shelfbox boxtable ${H.wheel.dark?"dark":""}" id="shelf">
     <div class="lamp" aria-hidden="true"></div><div class="beam" id="beam" aria-hidden="true"></div><div class="spot" id="spot" aria-hidden="true"></div>
-    <div class="boxgrid" style="--per:${portraitNow()?4:Math.max(3,Math.ceil(gs.length/3))}">${gs.map((g,i)=>`<button class="gbox ${g.id===H.wheel.sel?"on":""}" data-g="${g.id}" style="--c:${g.color};--t:${((i*7)%5-2)*.7}deg">
+    <div class="boxgrid" style="--per:${portraitNow()?4:Math.max(3,Math.ceil(gs.length/3))}">${gs.map((g,i)=>`<button class="gbox ${g.id===H.wheel.sel?"on":""}" data-g="${g.id}" style="--c:${g.color};--t:${((i*7)%5-2)*.7}deg;--k:${i};--fd:${5+(i*37%7)*.6}s;--ry0:${(i%2?1:-1)*(25+i*7%20)}deg">
       <span class="gb-lid"><span class="gb-art">${g.emoji}</span><b class="gb-name">${esc(g.name)}</b><span class="gb-tag">${esc((g.tags||[])[0]||"")}</span></span></button>`).join("")}</div>
     </div>
     <div class="shelfctl"><button class="btn lightbtn" id="spinBtn">🔦 خلّ الضوء يختار</button><div class="wsel" id="wsel">${wheelInfo()}</div><button class="snd stylebtn" id="styleBtn" title="غيّر شكل القائمة">📚</button></div>`}
@@ -1003,10 +1003,13 @@ const F3=[["🤥","فبركة","#f5c761",2,4,-120,-18,-6],["🎨","ارسمها"
   ["🎡","عجلة الحظ","#b3a6f0",78,56,-340,-14,-3],["🕵️","برا السالفة","#f2a3c7",4,58,-300,26,4],["😂","لا تضحك","#f3d28f",90,82,-420,-8,2],["🎩","مافيا","#8fd3f0",18,84,-520,12,-5]];
 function float3dHTML(){return`<div class="float3d" aria-hidden="true"><div class="f3world">${F3.map(([e,n,c,x,y,z,ry,rz],i)=>
   `<div class="f3" style="--x:${x}%;--y:${y}%;--z:${z}px;--ry:${ry}deg;--rz:${rz}deg;--c:${c};--d:${9+i%4*2.5}s;--dl:-${i*1.7}s"><span>${e}</span><b>${n}</b></div>`).join("")}</div></div>`}
-function float3dTilt(){const w=document.querySelector(".f3world");if(!w||!matchMedia("(hover:hover) and (pointer:fine)").matches||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
-  let tx=0,ty=0,x=0,y=0,raf=0;const tick=()=>{x+=(tx-x)*.06;y+=(ty-y)*.06;w.style.transform=`rotateX(${-y*8}deg) rotateY(${x*12}deg)`;
-    raf=Math.abs(tx-x)+Math.abs(ty-y)>.002&&document.contains(w)?requestAnimationFrame(tick):0};
-  addEventListener("pointermove",e=>{tx=e.clientX/innerWidth-.5;ty=e.clientY/innerHeight-.5;if(!raf)raf=requestAnimationFrame(tick)},{passive:true})}
+// one pointer listener for the whole page; it tilts whichever 3D scene is on screen now
+const TILT={sel:".f3world",tx:0,ty:0,x:0,y:0,raf:0,on:false};
+function float3dTilt(sel){TILT.sel=sel||".f3world";if(TILT.on||!matchMedia("(hover:hover) and (pointer:fine)").matches||matchMedia("(prefers-reduced-motion: reduce)").matches)return;TILT.on=true;
+  const tick=()=>{const w=document.querySelector(TILT.sel);TILT.x+=(TILT.tx-TILT.x)*.06;TILT.y+=(TILT.ty-TILT.y)*.06;
+    if(w){const k=TILT.sel===".f3world"?1:.55;w.style.transform=`rotateX(${-TILT.y*8*k}deg) rotateY(${TILT.x*12*k}deg)`}
+    TILT.raf=w&&Math.abs(TILT.tx-TILT.x)+Math.abs(TILT.ty-TILT.y)>.002?requestAnimationFrame(tick):0};
+  addEventListener("pointermove",e=>{TILT.tx=e.clientX/innerWidth-.5;TILT.ty=e.clientY/innerHeight-.5;if(!TILT.raf)TILT.raf=requestAnimationFrame(tick)},{passive:true})}
 
 /* a palm that grows from the sand while the phone waits: a seed, a trunk, then the fronds open */
 function palmHTML(){return`<div class="palm" aria-hidden="true"><svg viewBox="0 0 160 150"><ellipse class="pm-sand" cx="80" cy="138" rx="60" ry="8"/>
@@ -1135,6 +1138,7 @@ function renderHost(){
   root.innerHTML=bar+body+skip;
   root.querySelectorAll("[data-g]").forEach(b=>b.onclick=()=>{initAudio();wheelSelect(b.dataset.g)});
   const sp=$("spinBtn");if(sp)sp.onclick=()=>{initAudio();wheelSpin()};
+  float3dTilt(".boxgrid");
   const stb=$("styleBtn");if(stb)stb.onclick=()=>{if(!H.wheel.spinning)setMenuStyle(menuStyle()==="box"?"shelf":"box")};
   const pg=$("playSel");if(pg)pg.onclick=()=>{initAudio();if(H.wheel&&H.wheel.sel)pickGame(H.wheel.sel)};
   root.querySelectorAll("[data-bots]").forEach(b=>b.onclick=()=>{initAudio();setBots(+b.dataset.bots)});
