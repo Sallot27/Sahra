@@ -95,6 +95,9 @@ class Harness:
 
     def api(self, method, path, body):
         if path == "/content": return 200, self.content
+        if path == "/rooms" and method == "POST" and getattr(self, "busy_left", 0) > 0:
+            self.busy_left -= 1
+            return 503, {"message": "busy", "retry_after": 30}
         if path == "/rooms" and method == "POST":
             code = "".join(random.choice("ABCDEFGHJKLMNPQRSTUVWXYZ") for _ in range(4)); tok = secrets.token_hex(8)
             self.rooms[code] = tok; return 201, {"code": code, "host_token": tok}

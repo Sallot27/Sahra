@@ -28,6 +28,16 @@ class RoomController extends Controller
     /** The big screen opens a room and gets a secret host token back. */
     public function store(Request $request): JsonResponse
     {
+        // admission control: near the WebSocket plan's limit, no new evenings open (the screen waits in line and
+        // tries again by itself), so the rooms already playing keep their places and nobody is cut off mid-game
+        $max = max(1, (int) config('sahra.ws_max_connections'));
+        $conns = Cache::remember('ws:conns', 5, fn () => Reverb::connections() ?? -1);
+        if ($conns >= 0.9 * $max) {
+            Health::count('busy');
+
+            return response()->json(['message' => 'busy', 'retry_after' => 30], 503, ['Retry-After' => 30]);
+        }
+
         if (! Reverb::configured()) {
             return response()->json(['message' => 'websockets_not_configured'], 503);
         }

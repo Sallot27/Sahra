@@ -349,4 +349,18 @@ class GameApiTest extends TestCase
         }
         $this->postJson('/api/rooms')->assertStatus(429)->assertHeader('Retry-After');
     }
+
+    public function test_new_evenings_wait_in_line_when_the_websocket_plan_is_nearly_full(): void
+    {
+        config(['reverb.apps.apps.0.app_id' => '42', 'reverb.apps.apps.0.options.host' => 'ws.test', 'sahra.ws_max_connections' => 10]);
+        \Illuminate\Support\Facades\Http::fake(['ws.test*' => \Illuminate\Support\Facades\Http::sequence()
+            ->push(['connections' => 9])->push(['connections' => 9])->whenEmpty(\Illuminate\Support\Facades\Http::response(['connections' => 3]))]);
+
+        $this->postJson('/api/rooms')->assertStatus(503)->assertJson(['message' => 'busy'])->assertHeader('Retry-After', '30');
+        $this->assertSame('degraded', $this->getJson('/api/health')->json('status'));
+
+        // with room to spare, evenings open as usual
+        \Illuminate\Support\Facades\Cache::forget('ws:conns');
+        $this->postJson('/api/rooms')->assertCreated();
+    }
 }

@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Log;
 class Health
 {
     /** lines that raise an alert within five minutes */
-    public const LINES = ['5xx' => 5, 'client' => 30, '429' => 300, 'miss' => 200];
+    public const LINES = ['5xx' => 5, 'client' => 30, '429' => 300, 'miss' => 200, 'busy' => 1];
 
     public static function count(string $what, int $by = 1): void
     {
@@ -47,8 +47,8 @@ class Health
         }
         try {
             $total = Counter::add('h:ws:'.gmdate('Ymd'), $n, time() + 2 * 86400);
-            $cap = max(1, (int) config('sahra.ws_daily_messages'));
-            if ($total >= 0.9 * $cap) {
+            $cap = (int) config('sahra.ws_daily_messages'); // 0: our own server, no daily cap
+            if ($cap > 0 && $total >= 0.9 * $cap) {
                 self::alert('ws-day', 'رسائل الاتصال اليوم '.$total.' من '.$cap.' ('.round(100 * $total / $cap).'%). إذا خلصت، الجوالات ما توصلها الشاشة.');
             }
         } catch (\Throwable) {
@@ -84,6 +84,6 @@ class Health
 
     private static function label(string $what): string
     {
-        return ['5xx' => 'أخطاء في السيرفر', 'client' => 'أخطاء في الجوالات', '429' => 'طلبات مرفوضة لكثرتها', 'miss' => 'رموز غرف غلط'][$what] ?? $what;
+        return ['5xx' => 'أخطاء في السيرفر', 'client' => 'أخطاء في الجوالات', '429' => 'طلبات مرفوضة لكثرتها', 'miss' => 'رموز غرف غلط', 'busy' => 'سهرات انتظرت في الطابور (الاتصالات قربت من الحد)'][$what] ?? $what;
     }
 }

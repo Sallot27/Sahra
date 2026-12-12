@@ -414,10 +414,15 @@ let SEQ=0;const nextSeq=()=>(SEQ=Math.max(SEQ+1,Date.now()*10));
 let room=null,role=null,myPeer=null,pusher=null,KEYS=null;
 const listeners=[];let onLost=()=>{},onFound=()=>{};
 const notify=()=>listeners.forEach(f=>{try{f()}catch(e){}});
-async function api(method,path,body){
-  const r=await fetch((CFG.api||"/api")+path,{method,headers:{"Accept":"application/json",...(body?{"Content-Type":"application/json"}:{})},body:body?JSON.stringify(body):undefined});
-  if(!r.ok){const e=new Error("http_"+r.status);e.status=r.status;try{e.body=await r.json()}catch(_){}throw e}
-  return r.json();
+// a request that hits a hiccup (no network for a moment, a gateway that timed out) is tried again after a short,
+// random pause, so a crowd retrying at once spreads out instead of hitting the server in the same second
+async function api(method,path,body,tries){tries=tries??(method==="GET"||path==="/rooms/auth"?3:1);
+  for(let i=1;;i++){let r;
+    try{r=await fetch((CFG.api||"/api")+path,{method,headers:{"Accept":"application/json",...(body?{"Content-Type":"application/json"}:{})},body:body?JSON.stringify(body):undefined})}
+    catch(err){if(i<tries){await new Promise(z=>setTimeout(z,(300+Math.random()*700)*i));continue}const e=new Error("network");e.status=0;throw e}
+    if(r.ok)return r.json();
+    if((r.status===502||r.status===504)&&i<tries){await new Promise(z=>setTimeout(z,(400+Math.random()*900)*i));continue}
+    const e=new Error("http_"+r.status);e.status=r.status;try{e.body=await r.json()}catch(_){}throw e}
 }
 // the big screen's session (room code, host token, its secret, the room's picture key) survives closing the tab
 // for as long as the server keeps the room (15 minutes without the screen)
@@ -447,7 +452,7 @@ function openChannel(hostToken,sk){return new Promise((res,rej)=>{
   const t=setTimeout(()=>{rej("timeout")},15000);
   ch.bind("pusher:subscription_succeeded",members=>{clearTimeout(t);res({ch,members})});
   ch.bind("pusher:subscription_error",st=>{clearTimeout(t);const c=(lastAuthErr&&lastAuthErr.status)||(st&&st.status);
-    rej(c===404?"nohost":c===409?"full":c===403?"kicked":c===422?"badname":c===429?"toomany":"auth")});
+    rej(c===404?"nohost":c===409?"full":c===403?"kicked":c===422?"badname":c===429?"busy":"auth")});
 })}
 // Small state objects, sent at most every 120 ms and re-sent every few seconds so late joiners catch up.
 // build() may be async (signing and encrypting); a send asked for while one is being built follows right after it.
@@ -533,7 +538,7 @@ async function hostRoom(resume){
   };
 }
 async function playerRoom(){
-  await api("GET","/rooms/"+ST.code).catch(e=>{throw e.status===404?"nohost":e.status===429?"toomany":"net"});
+  await api("GET","/rooms/"+ST.code).catch(e=>{throw e.status===404?"nohost":e.status===429?(e.body&&e.body.message==="too_many_wrong_codes"?"toomany":"busy"):e.status===503&&e.body&&e.body.message==="busy"?"busy":"net"});
   await loadKeys(false);
   const sk=tabSecret();
   const {ch,members}=await openChannel(null,sk);
@@ -582,9 +587,16 @@ async function connect(asHost,resume){
   if(typeof Pusher==="undefined")return"تعذّر تحميل مكتبة الاتصال. تأكد من الإنترنت وحدّث الصفحة.";
   if(!CFG.ready)return"السيرفر ما هو جاهز للعب الجماعي بعد (WebSockets مو مفعّلة).";
   if(!SEC.ok)return"افتح الموقع من رابطه الآمن (https) عشان نقدر نحمي السهرة.";
-  try{room=asHost?await hostRoom(resume):await playerRoom();watchNet();return""}
+  // a busy evening (Ramadan, Eid): when the server says it is full, the player keeps a place in line and is let in
+  // by itself; the waits grow (8 s, 16 s, 32 s, up to a minute) with a random part, so the crowd does not come back
+  // all at once. Games already running are never pushed out to make room.
+  for(let attempt=0;;attempt++){
+  try{room=asHost?await hostRoom(resume):await playerRoom();queueDone();watchNet();return""}
   catch(e){
     try{pusher&&pusher.disconnect()}catch(_){}
+    const busy=e==="busy"||(e&&e.status===503&&e.body&&e.body.message==="busy")||(e&&e.status===429&&!(e.body&&e.body.message==="too_many_wrong_codes"));
+    if(busy&&attempt<15){if(await queueWait(Math.min(60,8*2**Math.min(attempt,3))*(.6+Math.random()*.8)*1000,attempt,asHost))continue;queueDone();return"وقفنا الانتظار. جرّب بعد شوي 🙏"}
+    queueDone();
     if(e==="nohost")return"ما لقينا غرفة بهذا الرمز. تأكد من الرمز وأن الشاشة الكبيرة مفتوحة.";
     if(e==="full")return"الغرفة ممتلئة 🙈 اطلب من أحد يطلع أو افتحوا غرفة ثانية.";
     if(e==="kicked")return"المضيف أخرجك من هذي الغرفة، فما تقدر تدخلها مرة ثانية.";
@@ -595,8 +607,17 @@ async function connect(asHost,resume){
     if(e==="toomany")return"جرّبت رموز كثيرة غلط 🙈 انتظر ١٠ دقايق وجرّب مرة ثانية.";
     if(e&&e.status===503)return"الموقع تحت الصيانة الحين، جرّب بعد شوي 🙏";
     return"تعذّر الاتصال. جرّب مرة ثانية.";
-  }
+  }}
 }
+// the waiting line: سولي keeps your place and counts down to the next try; "خلاص" gives up
+function queueWait(ms,attempt,asHost){return new Promise(res=>{let ov=$("queueOv");
+  if(!ov){ov=document.createElement("div");ov.id="queueOv";ov.className="sheet";document.body.appendChild(ov)}
+  const end=Date.now()+ms;ov.innerHTML=`<div class="sheet-card center queue">${buddyHTML(asHost?"الليلة زحمة 🌙 حجزت لك دور، وأفتح لكم السهرة أول ما يفضى مكان":"الليلة زحمة 🌙 حجزت لك دور، وأدخلك بنفسي أول ما يفضى مكان","")}
+    <p class="big" id="qT"></p><p class="note center">لا تسكّر الصفحة. ${attempt?`محاولة ${fmt(attempt+1)}`:""}</p><button class="btn ghost wide" id="qX">خلاص، بعدين</button></div>`;
+  const tick=()=>{if(!ov.isConnected)return;const left=Math.max(0,Math.ceil((end-Date.now())/1000));$("qT").textContent=left?`نحاول بعد ${fmt(left)} ثانية…`:"نحاول الحين…";
+    if(left)setTimeout(tick,500);else res(true)};
+  $("qX").onclick=()=>{ov.remove();res(false)};tick()})}
+function queueDone(){const ov=$("queueOv");if(ov)ov.remove()}
 /* ===== the room's pictures (selfies), end-to-end encrypted =====
    MEDIA holds the room's picture key while the room is open; pictures are fetched as ciphertext, opened here
    and shown from memory (blob: links). Ending or leaving the room forgets the key and the pictures. */

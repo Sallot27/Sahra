@@ -52,9 +52,9 @@ class HealthController extends Controller
         }
 
         $used = Health::messagesToday();
-        $cap = max(1, (int) config('sahra.ws_daily_messages'));
-        $checks['messages_today'] = ['used' => $used, 'cap' => $cap, 'percent' => (int) round(100 * $used / $cap)];
-        if ($used >= 0.7 * $cap) {
+        $cap = (int) config('sahra.ws_daily_messages'); // 0: our own server, no daily cap
+        $checks['messages_today'] = ['used' => $used, 'cap' => $cap ?: null, 'percent' => $cap > 0 ? (int) round(100 * $used / $cap) : null];
+        if ($cap > 0 && $used >= 0.7 * $cap) {
             $warnings[] = 'رسائل الاتصال اليوم '.round(100 * $used / $cap).'% من الحد';
         }
 
