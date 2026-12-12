@@ -1,7 +1,7 @@
 /* سهرة: the calm night (Dec 2026 redesign). Loaded after sahra.css in place of the old lively look.
    Colorful but calmer: one quiet night sky, ONE action color (saffron), four play colors kept for the games,
    flat cards with a hairline edge, and short ease-out motion (no bounce). Layout stays the same.
-   The sky itself is drawn by /js/sahra-art.js; سهيل (the little guide) is drawn by sahra.js. */
+   The sky itself is drawn by /js/sahra-art.js; سولي (the little guide) is drawn by sahra.js. */
 :root{
   --night:#101127; --night2:#191a32; --plum:#202139; --line:#272941; --line2:#363852; --edge:#676a80; --field:#0c0d20;
   --paper:#f9f5ec; --paper2:#ffdba5; --ink:#101127;
@@ -91,7 +91,7 @@ input[type=text]:focus{border-color:var(--sun);box-shadow:0 0 0 3px rgba(254,180
 #root>.hbar,#root>.phead{animation:fadeIn 200ms ease both}
 @keyframes fadeIn{from{opacity:0}}
 
-/* ———————— سهيل, the little guide ———————— */
+/* ———————— سولي, the little guide ———————— */
 .buddy{display:flex;align-items:flex-end;gap:12px;--bs:96px}
 .buddy.sm{--bs:58px;align-items:flex-start}
 .buddy.lg{--bs:150px}
@@ -123,7 +123,7 @@ input[type=text]:focus{border-color:var(--sun);box-shadow:0 0 0 3px rgba(254,180
 .host-say.buddy{align-items:flex-start}
 .hero .buddy.greet{margin-top:18px;justify-content:center}
 .hero .buddy.greet .bubble{max-width:30ch}
-/* the big screen's lobby: سهيل reads the rules one by one, big enough for the couch */
+/* the big screen's lobby: سولي reads the rules one by one, big enough for the couch */
 .lobrules-buddy{--bs:clamp(84px,calc(var(--sh)*0.15),130px);align-items:center}
 .lobrules-buddy .bubble{font-size:clamp(18px,calc(var(--sh)*0.03),26px);max-width:none;flex:1;min-height:3.4em;display:flex;align-items:center;flex-wrap:wrap}
 .phone-howto{margin:6px 0}

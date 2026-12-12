@@ -655,7 +655,7 @@ function landing(msg,hostMsg){
   if(notice){try{history.replaceState(null,"",location.pathname)}catch(_){}}
   root.innerHTML=`
   <div class="col center hero" style="padding-top:14px">${float3dHTML()}<div class="logo"><span class="nose">🎉</span><b>سهرة</b><small>ألعاب جماعية بالعربي</small></div>
-    ${buddyHTML(viaQr?["هلا! أنا سهيل 👋 اكتب اسمك واختر صورتك، وتدخل على طول"]:["هلا! أنا سهيل 👋 أنا اللي أشرح لكم الألعاب","افتحوا السهرة على التلفزيون، والكل يدخل من جواله","٢١ لعبة… أسئلة ورسم وتخمين وضحك"],"","greet")}</div>
+    ${buddyHTML(viaQr?["هلا! أنا سولي 👋 اكتب اسمك واختر صورتك، وتدخل على طول"]:["هلا! أنا سولي 👋 أنا اللي أشرح لكم الألعاب","افتحوا السهرة على التلفزيون، والكل يدخل من جواله","٢١ لعبة… أسئلة ورسم وتخمين وضحك"],"","greet")}</div>
   ${notice?`<p class="notice" role="status">${esc(notice)}</p>`:""}
   ${viaQr?"":`<ol class="steps" aria-label="كيف تشتغل سهرة"><li><span>📺</span>افتح «سهرة» على التلفزيون أو الكمبيوتر</li><li><span>📱</span>كل واحد يصوّر الكود بجواله</li><li><span>🎉</span>اختاروا لعبة والعبوا!</li></ol>`}
   <div class="card ${bigScreen?"second":""}" id="joinCard">
@@ -1014,26 +1014,32 @@ function palmHTML(){return`<div class="palm" aria-hidden="true"><svg viewBox="0 
 ${[[-62,-14],[-30,-34],[0,-40],[30,-34],[62,-14]].map(([dx,dy],i)=>`<path class="pm-leaf" style="--i:${i}" d="M80 64 Q${80+dx*.5} ${64+dy-10} ${80+dx} ${64+dy+22}" pathLength="1"/>`).join("")}
 <circle class="pm-date" cx="74" cy="70" r="4"/><circle class="pm-date" cx="86" cy="71" r="4" style="--i:1"/></svg></div>`}
 
-/* سهيل: the evening's little guide. A lantern-shaped robot (named after Canopus, the bright evening star) who
-   floats, blinks, waves and talks in a bubble: the quips, how each game is played, and what to do next. */
+/* سولي: the evening's host. A smiling bearded man in a shemagh and thobe who floats, blinks, waves and talks
+   in a bubble: the quips, how each game is played, and what to do next. */
 const BUDDY_SVG=`<svg class="bdy" viewBox="0 0 120 140" aria-hidden="true" focusable="false"><g class="b-body">
-<line x1="60" y1="23" x2="60" y2="11" stroke="#f9f5ec" stroke-width="3" stroke-linecap="round"/>
-<path class="b-star" d="M60 0l2.6 5.4 5.9.8-4.3 4.1 1 5.9L60 13.4l-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" fill="#feb41f"/>
-<rect x="36" y="20" width="48" height="10" rx="5" fill="#df9c00"/>
-<path class="b-armL" d="M22 80q-13 5-11 19" stroke="#feb41f" stroke-width="8" fill="none" stroke-linecap="round"/>
-<path class="b-armR" d="M98 80q13-6 15-21" stroke="#feb41f" stroke-width="8" fill="none" stroke-linecap="round"/>
-<rect x="18" y="28" width="84" height="74" rx="30" fill="#feb41f"/>
-<rect x="18" y="86" width="84" height="16" rx="8" fill="#df9c00" opacity=".55"/>
-<rect x="28" y="39" width="64" height="47" rx="20" fill="#101127"/>
-<g class="b-eyes"><ellipse cx="47" cy="60" rx="6" ry="7.5" fill="#f9f5ec"/><ellipse cx="73" cy="60" rx="6" ry="7.5" fill="#f9f5ec"/>
-<circle cx="49" cy="57" r="2" fill="#101127"/><circle cx="75" cy="57" r="2" fill="#101127"/></g>
-<path class="b-mouth" d="M52 73q8 7 16 0" stroke="#f9f5ec" stroke-width="3.5" fill="none" stroke-linecap="round"/>
-<circle cx="37" cy="74" r="4" fill="#f18b71" opacity=".85"/><circle cx="83" cy="74" r="4" fill="#f18b71" opacity=".85"/>
-<rect x="44" y="101" width="32" height="12" rx="6" fill="#df9c00"/></g>
-<ellipse class="b-shadow" cx="60" cy="133" rx="26" ry="5" fill="#000" opacity=".28"/></svg>`;
+<g class="b-armR"><path d="M96 116q14-6 15-26" stroke="#bcd7f0" stroke-width="10" fill="none" stroke-linecap="round"/><circle cx="111" cy="86" r="6.5" fill="#9a6a4a"/></g>
+<path d="M14 140q2-30 46-34q44 4 46 34z" fill="#bcd7f0"/>
+<path d="M50 106q10 8 20 0v8q-10 6-20 0z" fill="#a9c8e6"/><circle cx="60" cy="122" r="2.2" fill="#8fb3d6"/><circle cx="60" cy="132" r="2.2" fill="#8fb3d6"/>
+<path d="M60 14C30 14 22 40 22 62c0 22-4 38-12 50l24 4c4-14 6-28 8-40h36c2 12 4 26 8 40l24-4c-8-12-12-28-12-50 0-22-8-48-38-48z" fill="#e8909c"/>
+<path d="M28 70c-2 14-6 28-14 40M92 70c2 14 6 28 14 40" stroke="#d07481" stroke-width="2" fill="none" opacity=".7"/>
+<rect x="51" y="88" width="18" height="18" rx="6" fill="#86593c"/>
+<ellipse cx="60" cy="64" rx="24" ry="28" fill="#9a6a4a"/>
+<path d="M36 64c0 20 10 34 24 34s24-14 24-34c-3 8-6 12-10 13-4-5-9-7-14-7s-10 2-14 7c-4-1-7-5-10-13z" fill="#221b19"/>
+<path d="M48 76q12-6 24 0q-3 3-12 2q-9 1-12-2z" fill="#221b19"/>
+<path class="b-mouth" d="M51 80q9 9 18 0q-9 3-18 0z" fill="#fff"/>
+<path d="M51 80q9 9 18 0" stroke="#5a2d22" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+<g class="b-eyes"><ellipse cx="50" cy="60" rx="3.6" ry="4.4" fill="#2a1d17"/><ellipse cx="70" cy="60" rx="3.6" ry="4.4" fill="#2a1d17"/>
+<circle cx="51.3" cy="58.4" r="1.2" fill="#fff"/><circle cx="71.3" cy="58.4" r="1.2" fill="#fff"/></g>
+<path d="M44 52q6-4 12-1M64 51q6-3 12 1" stroke="#221b19" stroke-width="3" fill="none" stroke-linecap="round"/>
+<circle cx="42" cy="70" r="3.5" fill="#d07a6a" opacity=".55"/><circle cx="78" cy="70" r="3.5" fill="#d07a6a" opacity=".55"/>
+<path d="M34 50C36 30 46 22 60 22s24 8 26 28c-6-8-14-12-26-12s-20 4-26 12z" fill="#e8909c"/>
+<path d="M36 46c6-6 14-9 24-9s18 3 24 9" stroke="#f2b3bc" stroke-width="2" fill="none"/>
+<ellipse cx="60" cy="31" rx="24" ry="5" fill="none" stroke="#141414" stroke-width="4.5"/>
+<ellipse cx="60" cy="37.5" rx="26" ry="5.5" fill="none" stroke="#141414" stroke-width="4.5"/>
+</g><ellipse class="b-shadow" cx="60" cy="138" rx="30" ry="3" fill="#000" opacity=".25"/></svg>`;
 // size: "sm" next to a quip, "" normal, "lg" for the big screen; lines: one text, or several it reads in turn
 function buddyHTML(lines,size,cls){const L=(Array.isArray(lines)?lines:[lines]).filter(Boolean);
-  return`<div class="buddy ${size||""} ${cls||""}" ${L.length>1?`data-lines="${esc(JSON.stringify(L))}" data-i="0"`:""}><span class="buddy-fig" title="سهيل">${BUDDY_SVG}</span>${L.length?`<div class="bubble" aria-live="polite">${L.length>1?`<span class="bstep">١/${fmt(L.length)}</span>`:""}<span class="btext">${esc(L[0])}</span></div>`:""}</div>`}
+  return`<div class="buddy ${size||""} ${cls||""}" ${L.length>1?`data-lines="${esc(JSON.stringify(L))}" data-i="0"`:""}><span class="buddy-fig" title="سولي">${BUDDY_SVG}</span>${L.length?`<div class="bubble" aria-live="polite">${L.length>1?`<span class="bstep">١/${fmt(L.length)}</span>`:""}<span class="btext">${esc(L[0])}</span></div>`:""}</div>`}
 // a buddy with several lines reads the next one every few seconds (and talks while the line is new)
 setInterval(()=>{document.querySelectorAll(".buddy[data-lines]").forEach(b=>{let L;try{L=JSON.parse(b.dataset.lines)}catch(_){return}
   const i=((+b.dataset.i||0)+1)%L.length;b.dataset.i=i;const t=b.querySelector(".btext"),st=b.querySelector(".bstep"),bub=b.querySelector(".bubble");if(!t)return;
@@ -1594,7 +1600,7 @@ function renderPlayer(){
     root.querySelectorAll("[data-lb]").forEach(b=>b.onclick=()=>{sendCtl({c:"bots",v:+b.dataset.lb},v);root.querySelectorAll("[data-lb]").forEach(x=>x.setAttribute("aria-pressed",x===b))});
     root.querySelectorAll("[data-lo]").forEach(b=>b.onclick=()=>{sendCtl({c:"opt",o:b.dataset.lo,v:b.dataset.lv},v);root.querySelectorAll(`[data-lo="${b.dataset.lo}"]`).forEach(x=>x.setAttribute("aria-pressed",x===b))});
     wireTeams(v);$("lcStart").onclick=e=>{e.target.disabled=true;e.target.textContent="جاري البدء…";sendCtl({c:"start"},v)};$("lcMenu").onclick=()=>sendCtl({c:"menu"},v);return}
-  if(v.ph==="menu"){root.innerHTML=head+`<p class="big">أنت داخل! 🎉</p>${myMon()}${buddyHTML("هلا فيك! أنا سهيل 👋 خلّك هنا، بنختار لعبة الحين","sm")}<p class="waitline">👀 ${v.lead&&v.nm&&v.nm[v.lead]?esc(v.nm[v.lead])+" يختار اللعبة الحين":"المضيف يختار اللعبة الحين"}</p>${inviteHTML(true)}<p class="note center">تبي أحد يدخل معكم؟ ارسل له الرابط 👆</p>`;return}
+  if(v.ph==="menu"){root.innerHTML=head+`<p class="big">أنت داخل! 🎉</p>${myMon()}${buddyHTML("هلا فيك! أنا سولي 👋 خلّك هنا، بنختار لعبة الحين","sm")}<p class="waitline">👀 ${v.lead&&v.nm&&v.nm[v.lead]?esc(v.nm[v.lead])+" يختار اللعبة الحين":"المضيف يختار اللعبة الحين"}</p>${inviteHTML(true)}<p class="note center">تبي أحد يدخل معكم؟ ارسل له الرابط 👆</p>`;return}
   if(v.ph==="lobby"){const G=GAMES[v.game];root.innerHTML=head+`<p class="big">${G?G.emoji+" "+G.name:""}</p><p class="note center">${G?esc(G.desc):""}</p>${v.tn?phoneTeamsHTML(v):""}
     ${G&&G.rules?buddyHTML(["خلني أشرح لك 👇",...G.rules],"sm","phone-howto"):""}
     <p class="waitline">⏳ اللعبة بتبدأ أول ما يضغط المضيف «يلا نبدأ»</p>${v.tn?"":myMon()}`;wireTeams(v);return}
