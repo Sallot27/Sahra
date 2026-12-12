@@ -198,23 +198,27 @@ body.lite #root>*{animation-duration:.15s!important}
 body.lite .float3d{display:none}
 body.lite .pm-trunk,body.lite .pm-leaf{animation:none!important;stroke-dashoffset:0}body.lite .pm-date{opacity:1;animation:none!important}
 
-/* ———————— the games board, in motion (the owner's references) ————————
-   The boxes fly in from deep space one after another, then float on their own, each at its own pace;
-   the board sways slowly and leans toward the pointer; the chosen game comes forward and the rest dim. */
-.boxtable{background:transparent;box-shadow:none;perspective:1300px;overflow:visible;padding:26px 10px 18px}
-.boxgrid{transform-style:preserve-3d;animation:boardSway 16s ease-in-out infinite alternate}
-@keyframes boardSway{from{rotate:0 1 0 -3deg}to{rotate:0 1 0 3deg}}
-.gbox{transform-style:preserve-3d;
-  animation:gbIn 760ms var(--ease-out) calc(var(--k) * 38ms) backwards,gbFloat var(--fd,6s) ease-in-out calc(var(--k) * -.83s) infinite alternate;
-  transition:transform 320ms var(--ease-out),filter 260ms ease}
-@keyframes gbIn{from{opacity:0;transform:translate3d(0,70px,-650px) rotateX(40deg) rotateY(var(--ry0,30deg))}}
-@keyframes gbFloat{from{translate:0 0 0;rotate:1 .6 0 0deg}to{translate:0 -7px 38px;rotate:1 .6 0 7deg}}
-.gb-lid{filter:saturate(.82);box-shadow:0 10px 0 color-mix(in srgb,var(--c) 55%,#000),0 22px 30px rgba(0,0,0,.45),inset 0 0 0 2px rgba(255,255,255,.3);transition:transform 320ms var(--ease-out),box-shadow 320ms var(--ease-out)}
-@media (hover:hover) and (pointer:fine){.gbox:hover{transform:rotate(0) translateZ(60px);animation-play-state:running,paused}}
-.gbox.on{transform:rotate(0) translateZ(110px) scale(1.06);animation-play-state:running,paused;z-index:3}
-.gbox.on .gb-lid{transform:none;box-shadow:0 12px 0 color-mix(in srgb,var(--c) 55%,#000),0 0 0 3px var(--paper),0 26px 50px rgba(0,0,0,.5)}
-.boxgrid:has(.gbox.on) .gbox:not(.on){filter:brightness(.62) saturate(.7)}
-.gbox:active{transform:rotate(0) translateZ(40px) scale(.97)}
-@media (prefers-reduced-motion: reduce){.boxgrid,.gbox{animation:none!important}}
-body.lite .boxgrid,body.lite .gbox{animation:none!important}
-.boxtable:not(.dark) .lamp{opacity:0}
+/* ———————— the host's phone: the games on a spiral (a little tornado) ————————
+   The chosen game faces you in the middle; the rest wind up and down behind it and fade. Swipe to turn. */
+.helix{position:relative;height:min(360px,52vh);margin:4px -16px 0;perspective:720px;touch-action:pan-y;user-select:none;-webkit-user-select:none;outline:none;overflow:hidden;
+  mask-image:linear-gradient(transparent,#000 14%,#000 86%,transparent)}
+.helix:focus-visible{box-shadow:inset 0 0 0 2px var(--sun);border-radius:18px}
+.hx-stage{position:absolute;inset:0 0 46px;transform-style:preserve-3d}
+.hx-card{position:absolute;left:50%;top:50%;width:132px;height:164px;border:0;border-radius:20px;padding:10px 8px;cursor:pointer;
+  background:var(--g);color:var(--ink);font-family:var(--body);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+  box-shadow:0 16px 34px rgba(0,0,0,.45),inset 0 0 0 2px rgba(255,255,255,.28);
+  transition:transform 460ms var(--ease-out),opacity 300ms ease;backface-visibility:hidden;will-change:transform}
+.hx-card span{font-size:46px;line-height:1}
+.hx-card b{font-family:var(--display);font-weight:400;font-size:21px;line-height:1.15;text-align:center;text-wrap:balance}
+.hx-card small{font-size:11.5px;font-weight:800;background:rgba(255,255,255,.55);border-radius:99px;padding:1px 8px}
+.hx-card::after{content:"";position:absolute;inset:0;border-radius:inherit;background:rgba(16,17,39,.38);opacity:1;transition:opacity 260ms ease;pointer-events:none}
+.hx-card.front::after{opacity:0}
+.hx-card.front{box-shadow:0 0 0 3px var(--paper),0 22px 44px rgba(0,0,0,.55)}
+.hx-card.few small{background:rgba(16,17,39,.75);color:var(--paper)}
+.hx-nav{position:absolute;left:0;right:0;bottom:4px;display:flex;align-items:center;justify-content:center;gap:18px}
+.hx-nav .snd{width:52px;height:44px;font-size:22px;font-weight:800;color:var(--text)}
+.hx-count{font-weight:800;color:var(--muted);font-variant-numeric:tabular-nums;min-width:64px;text-align:center}
+.hx-desc{text-align:center;color:var(--muted);font-size:15px;line-height:1.6;min-height:3.2em;margin:4px 6px 10px}
+.hx-row{display:flex;gap:10px}.hx-row .btn{flex:1;font-size:16px;padding:10px 12px 12px}
+@media (prefers-reduced-motion: reduce){.hx-card{transition:opacity 200ms ease}}
+body.lite .hx-card{transition-duration:.12s}

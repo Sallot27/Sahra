@@ -859,6 +859,8 @@ function leadCtl(ps){const id=leadId();if(!id)return;const p=ps.find(x=>x.peer==
   const G=H.game?GAMES[H.game]:null;
   switch(c.c){
     case"pick":if(H.ph==="menu"&&!H.wheel.spinning&&GAMES[c.g]&&!HIDDEN_GAMES.has(c.g)){H.wheel.sel=c.g;pickGame(c.g)}break;
+    // the host's phone turns its spiral: the big screen shows that game, without opening it yet
+    case"sel":if(H.ph==="menu"&&!H.wheel.spinning&&GAMES[c.g]&&!HIDDEN_GAMES.has(c.g)){if(!$("shelf"))goMenu();wheelSelect(c.g);publish()}break;
     case"rand":if(H.ph==="menu"){if(!$("shelf"))goMenu();wheelSpin()}break;
     case"play":if(H.ph==="menu"&&!H.wheel.spinning&&H.wheel.sel)pickGame(H.wheel.sel);break;
     case"opt":if(H.ph==="lobby"&&G){const o=(G.options||[]).find(x=>x.key===c.o),ch=o&&o.choices.find(x=>String(x[0])===String(c.v));if(ch){setOpt(o.key,ch[0]);H.lastKey="";sfx.pop()}}break;
@@ -1011,6 +1013,39 @@ function float3dTilt(sel){TILT.sel=sel||".f3world";if(TILT.on||!matchMedia("(hov
     TILT.raf=w&&Math.abs(TILT.tx-TILT.x)+Math.abs(TILT.ty-TILT.y)>.002?requestAnimationFrame(tick):0};
   addEventListener("pointermove",e=>{TILT.tx=e.clientX/innerWidth-.5;TILT.ty=e.clientY/innerHeight-.5;if(!TILT.raf)TILT.raf=requestAnimationFrame(tick)},{passive:true})}
 
+/* The host's phone picks the game on a spiral (a little tornado of cards): the chosen game faces you in the
+   middle, the others wind up and down behind it. Swipe right or left (or the arrows, or the keyboard) to turn
+   it one game at a time; the big screen follows; one big button starts. "كل الألعاب" shows a plain list. */
+function helix(gs,at,v,n){const box=$("helix");if(!box)return;const cards=[...box.querySelectorAll(".hx-card")],N=gs.length;
+  const A=40,S=34,R=Math.min(120,innerWidth*.28);let cur=ME.hxCur!=null&&gs[ME.hxCur]&&gs[ME.hxCur].id===(ME.hxId)?ME.hxCur:at,sent=v.sel||null,t=null;
+  const place=(c,instant)=>{cards.forEach((el,i)=>{const d=i-c,ad=Math.abs(d),r=R+ad*9;
+      el.style.transition=instant?"none":"";
+      el.style.transform=`translate(-50%,-50%) translateY(${d*S}px) rotateY(${d*A}deg) translateZ(${r}px) rotateY(${-d*A*.35}deg) translateZ(${-Math.min(ad,1)*48-ad*6}px) scale(${Math.max(.55,1-ad*.07)})`;
+      el.style.opacity=ad>5.5?0:Math.max(0,1-ad*.16);el.style.zIndex=100-Math.round(ad*10);el.classList.toggle("front",Math.round(c)===i);
+      el.setAttribute("aria-selected",Math.round(c)===i)})};
+  const info=()=>{const g=gs[cur],few=n<g.min;$("hxCount").textContent=fmt(cur+1)+" / "+fmt(N);$("hxDesc").textContent=g.desc||"";
+    const go=$("hxGo");if(go){go.textContent=few?`${g.emoji} تحتاج ${fmt(g.min)} لاعبين على الأقل`:`يلا نلعب ${g.emoji} ${g.name} ▶`;go.disabled=few||!!v.spin}};
+  const settle=()=>{clearTimeout(t);ME.hxCur=cur;ME.hxId=gs[cur].id;info();
+    t=setTimeout(()=>{if(gs[cur].id!==sent&&!v.spin){sent=gs[cur].id;sendCtl({c:"sel",g:sent},v)}},450)};
+  const go=k=>{const nc=Math.max(0,Math.min(N-1,k));if(nc===cur){place(cur);return}cur=nc;place(cur);settle();try{navigator.vibrate&&navigator.vibrate(8)}catch(e){}sfx.tick&&sfx.tick()};
+  // first draw where we were, then turn to the game the big screen has (so a random pick visibly spins)
+  const from=ME.hxCur!=null?ME.hxCur:at;place(from,true);cur=from;info();
+  if(from!==at)requestAnimationFrame(()=>requestAnimationFrame(()=>{cur=at;place(cur);ME.hxCur=cur;ME.hxId=gs[cur].id;info()}));
+  else{ME.hxCur=cur;ME.hxId=gs[cur].id}
+  $("hxPrev").onclick=()=>go(cur-1);$("hxNext").onclick=()=>go(cur+1);
+  box.onkeydown=e=>{if(e.key==="ArrowLeft"){go(cur+1);e.preventDefault()}else if(e.key==="ArrowRight"){go(cur-1);e.preventDefault()}else if(e.key==="Enter"){$("hxGo").click()}};
+  cards.forEach((el,i)=>el.onclick=()=>{if(moved)return;if(i!==cur)go(i);else $("hxGo").click()});
+  // swipe: the spiral follows the finger, then settles on the nearest game (a quick flick turns one more)
+  let x0=null,y0=0,c0=0,tt=0,moved=false;
+  box.onpointerdown=e=>{x0=e.clientX;y0=e.clientY;c0=cur;tt=performance.now();moved=false};
+  box.onpointermove=e=>{if(x0==null)return;const dx=e.clientX-x0;if(!moved&&Math.abs(dx)<8)return;
+    if(!moved&&Math.abs(e.clientY-y0)>Math.abs(dx))return(x0=null);moved=true;try{box.setPointerCapture(e.pointerId)}catch(_){}
+    place(Math.max(-.4,Math.min(N-.6,c0+dx/90)),true)};
+  const up=e=>{if(x0==null)return;const dx=e.clientX-x0,vel=dx/Math.max(1,performance.now()-tt);x0=null;if(!moved)return;
+    let k=Math.round(c0+dx/90);if(k===c0&&Math.abs(vel)>.35)k+=vel>0?1:-1;go(k);setTimeout(()=>moved=false,50)};
+  box.onpointerup=up;box.onpointercancel=up;
+  $("hxGo").onclick=()=>{const g=gs[cur];if(n<g.min)return;$("hxGo").disabled=true;clearTimeout(t);sendCtl({c:"pick",g:g.id},v)}}
+
 /* a palm that grows from the sand while the phone waits: a seed, a trunk, then the fronds open */
 function palmHTML(){return`<div class="palm" aria-hidden="true"><svg viewBox="0 0 160 150"><ellipse class="pm-sand" cx="80" cy="138" rx="60" ry="8"/>
 <path class="pm-trunk" d="M80 136 C78 112 84 92 80 64" pathLength="1"/>
@@ -1138,7 +1173,6 @@ function renderHost(){
   root.innerHTML=bar+body+skip;
   root.querySelectorAll("[data-g]").forEach(b=>b.onclick=()=>{initAudio();wheelSelect(b.dataset.g)});
   const sp=$("spinBtn");if(sp)sp.onclick=()=>{initAudio();wheelSpin()};
-  float3dTilt(".boxgrid");
   const stb=$("styleBtn");if(stb)stb.onclick=()=>{if(!H.wheel.spinning)setMenuStyle(menuStyle()==="box"?"shelf":"box")};
   const pg=$("playSel");if(pg)pg.onclick=()=>{initAudio();if(H.wheel&&H.wheel.sel)pickGame(H.wheel.sel)};
   root.querySelectorAll("[data-bots]").forEach(b=>b.onclick=()=>{initAudio();setBots(+b.dataset.bots)});
@@ -1582,16 +1616,28 @@ function renderPlayer(){
   const tline=`<p class="note">⏱ باقي <b id="ptl">${Number(v.tl)||0}</b> ثانية</p>`;
   const myMon=()=>{const s=(v.order||[]).indexOf(myPeer);return s<0?"":`<div class="mymon">${bodyHTML(avImg(v.av&&v.av[myPeer],FACES[s%8]),COLORS[s%COLORS.length],s,"wave","","lg")}<p class="note center">هذي شخصيتك على الشاشة الكبيرة 🕺</p></div>`};
   const lead=v.lead===myPeer;leadBar(v,lead);
-  if(lead&&v.ph==="menu"){const gs=wheelGames(),sel=v.sel&&GAMES[v.sel];
-    root.innerHTML=head+`<p class="leadtag">🎮 أنت المضيف: اختر اللعبة من هنا</p>
-      ${sel&&!v.spin?`<button class="btn coral wide" id="lcPlay">يلا نلعب ${sel.emoji} ${esc(sel.name)} ▶</button>`:""}
-      <button class="btn wide" id="lcRand" ${v.spin?"disabled":""}>${v.spin?"🔦 الإضاءة تختار…":"🎲 اختيار عشوائي"}</button>
-      <div class="lcgames">${gs.map(g=>{const n=(v.order||[]).length,few=n<g.min;return`<button class="lcg ${few?"few":""}" data-lg="${g.id}" style="--g:${g.color}" ${v.spin?"disabled":""}><span>${g.emoji}</span>${esc(g.name)}<small>${few?`تحتاج ${fmt(g.min)}+ لاعبين`:`${fmt(g.min)}–${fmt(g.max||MAXP)} لاعبين`}</small></button>`}).join("")}</div>
+  if(lead&&v.ph==="menu"){const gs=wheelGames(),n=(v.order||[]).length;
+    const list=ME.hxList||document.body.classList.contains("lite")?1:0;
+    const at=Math.max(0,gs.findIndex(g=>g.id===(v.sel||ME.hxId)));
+    root.innerHTML=head+`<p class="leadtag">🎮 أنت المضيف: اختر اللعبة</p>
+      ${list?`<div class="lcgames">${gs.map(g=>{const few=n<g.min;return`<button class="lcg ${few?"few":""}" data-lg="${g.id}" style="--g:${g.color}" ${v.spin?"disabled":""}><span>${g.emoji}</span>${esc(g.name)}<small>${few?`تحتاج ${fmt(g.min)}+ لاعبين`:`${fmt(g.min)}–${fmt(g.max||MAXP)} لاعبين`}</small></button>`}).join("")}</div>`
+      :`<div class="helix" id="helix" tabindex="0" role="listbox" aria-label="الألعاب: اسحب يمين أو يسار">
+        <div class="hx-stage">${gs.map((g,i)=>`<button class="hx-card ${n<g.min?"few":""}" role="option" data-i="${i}" style="--g:${g.color}" tabindex="-1"><span>${g.emoji}</span><b>${esc(g.name)}</b><small>${n<g.min?`تحتاج ${fmt(g.min)}+`:`${fmt(g.min)}–${fmt(g.max||MAXP)} لاعبين`}</small></button>`).join("")}</div>
+        <div class="hx-nav"><button class="snd" id="hxPrev" aria-label="اللعبة اللي قبل">→</button><span class="hx-count" id="hxCount"></span><button class="snd" id="hxNext" aria-label="اللعبة اللي بعد">←</button></div>
+      </div>
+      <p class="hx-desc" id="hxDesc"></p>`}
+      ${list?"":`<button class="btn coral wide" id="hxGo" ${v.spin?"disabled":""}></button>`}
+      ${list&&v.sel&&GAMES[v.sel]&&!v.spin?`<button class="btn coral wide" id="lcPlay">يلا نلعب ${GAMES[v.sel].emoji} ${esc(GAMES[v.sel].name)} ▶</button>`:""}
+      <div class="hx-row"><button class="btn ghost" id="lcRand" ${v.spin?"disabled":""}>${v.spin?"🎡 تدور…":"🎲 عشوائي"}</button>
+        <button class="btn ghost" id="hxList">${list?"🌀 الشكل الدوّار":"📋 كل الألعاب"}</button></div>
       <h3 class="lcsub">📤 ادعُ أحد يلعب معكم</h3>${inviteHTML(true)}
       <button class="btn ghost wide" id="lcEnd">🏁 إنهاء السهرة</button>`;
     {const eb=$("lcEnd");eb.onclick=()=>{if(eb.dataset.sure==="1"){eb.disabled=true;sendCtl({c:"close"},v);return}eb.dataset.sure="1";eb.textContent="متأكد؟ تنتهي السهرة وتنحذف الغرفة والصور";setTimeout(()=>{if(eb.isConnected){eb.dataset.sure="";eb.textContent="🏁 إنهاء السهرة"}},4000)}}
-    root.querySelectorAll("[data-lg]").forEach(b=>b.onclick=()=>{sendCtl({c:"pick",g:b.dataset.lg},v);root.querySelectorAll(".lcg").forEach(x=>x.disabled=true)});
-    $("lcRand").onclick=e=>{e.target.disabled=true;sendCtl({c:"rand"},v)};const lp=$("lcPlay");if(lp)lp.onclick=()=>{lp.disabled=true;sendCtl({c:"play"},v)};return}
+    $("hxList").onclick=()=>{ME.hxList=!list;ME.lastKey="";renderPlayer()};
+    $("lcRand").onclick=e=>{e.target.disabled=true;sendCtl({c:"rand"},v)};
+    if(list){root.querySelectorAll("[data-lg]").forEach(b=>b.onclick=()=>{sendCtl({c:"pick",g:b.dataset.lg},v);root.querySelectorAll(".lcg").forEach(x=>x.disabled=true)});
+      const lp=$("lcPlay");if(lp)lp.onclick=()=>{lp.disabled=true;sendCtl({c:"play"},v)};return}
+    helix(gs,at,v,n);return}
   if(lead&&v.ph==="lobby"&&GAMES[v.game]){const G=GAMES[v.game],n=(v.order||[]).length,op=v.op||{};
     const seg=(label,items)=>`<div class="optrow"><span>${label}</span><div class="seg">${items}</div></div>`;
     root.innerHTML=head+`<p class="leadtag">🎮 أنت المضيف</p><p class="big">${G.emoji} ${esc(G.name)}</p>${phoneTeamsHTML(v)}
