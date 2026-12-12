@@ -50,7 +50,7 @@ jobs:
       - name: حروف cup (teams of two, knock-out, final)
         run: python tests/e2e/cup.py
       - name: a busy night (waiting line)
-        run: python tests/e2e/queue.py
+        run: python tests/e2e/busy_line.py
       - name: every game plays (minified scripts)
         run: MIN=1 SMOKE_SECS=35 python tests/e2e/smoke.py
       - uses: actions/upload-artifact@v4

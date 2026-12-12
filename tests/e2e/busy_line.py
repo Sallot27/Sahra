@@ -1,7 +1,7 @@
 """
 A busy night: the server says it is full when the big screen opens an evening. The screen must wait in line
 (سولي says so and counts down), try again by itself, and open the evening once there is room.
-  python tests/e2e/queue.py
+  python tests/e2e/busy_line.py
 """
 import asyncio, json, sys
 
