@@ -1,0 +1,12 @@
+name: diag
+on:
+  push:
+    branches: [diag]
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for u in https://sahra-production-5pbfil.laravel.cloud/ https://sahra-production-5pbfil.laravel.cloud/api/health https://sahra-staging-br2nym.laravel.cloud/api/health; do
+            echo "=== $u"; curl -sS -i --max-time 20 "$u" | head -c 1500; echo; done
+          echo "=== dns"; getent hosts sahra-production-5pbfil.laravel.cloud sahra-staging-br2nym.laravel.cloud || true
