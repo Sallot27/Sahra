@@ -226,3 +226,14 @@ body.lite .hx-card{transition-duration:.12s}
 .queue{display:flex;flex-direction:column;align-items:center;gap:10px}
 .queue .buddy{flex-direction:column;align-items:center}
 .queue .bubble{text-align:center;max-width:32ch;border-radius:18px}
+
+/* فبركة, commercial edition: each stage opens with a title card instead of a film */
+.fab-card{display:grid;place-items:center;width:100%;min-height:60vh;flex:1}
+.fab-card-in{display:grid;justify-items:center;gap:14px;padding:44px 72px;background:var(--night2);border:1px solid var(--line2);border-radius:var(--r-card);
+  animation:fabCardIn 420ms var(--ease-out) both}
+.fab-card-in h2{font-family:Lalezar,system-ui;font-size:clamp(44px,calc(var(--sw,100vw)*.06),84px);color:var(--text);margin:0}
+.fab-card-m{font:800 22px/1 "Baloo Bhaijaan 2",system-ui;color:var(--ink);background:var(--sun);border-radius:999px;padding:8px 18px}
+@keyframes fabCardIn{from{opacity:0;transform:translateY(12px) scale(.97)}}
+@media (prefers-reduced-motion: reduce){.fab-card-in{animation:fadeOnly 200ms ease both}}
+@keyframes fadeOnly{from{opacity:0}}
+body.lite .fab-card-in{animation:none}

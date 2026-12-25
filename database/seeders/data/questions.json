@@ -2265,17 +2265,19 @@
   "topic": "رياضة وألعاب"
  },
  {
-  "category": "سباك مشهور",
-  "text": "قبل أن يصبح سباكاً، كانت مهنة ماريو في أول ظهور له _____.",
-  "answer": "نجار",
+  "category": "أول سلة",
+  "text": "أول مباراة كرة سلة في التاريخ انلعبت سنة 1891، والسلة كانت _____.",
+  "answer": "سلة خوخ",
   "alternates": [
-   "النجارة",
-   "نجّار"
+   "سلة فواكه",
+   "سلة الخوخ",
+   "سله خوخ",
+   "سلة"
   ],
   "decoys": [
-   "طباخ",
-   "حلاق",
-   "ساعي بريد"
+   "دلو ماء",
+   "برميل",
+   "قبعة كبيرة"
   ],
   "topic": "رياضة وألعاب"
  },
@@ -5817,16 +5819,16 @@
   "lang": "en"
  },
  {
-  "category": "Superhero City",
+  "category": "Real City",
   "text": "There is a real city in southeastern Turkey called _____.",
   "answer": "Batman",
   "alternates": [
    "batman"
   ],
   "decoys": [
-   "Superman",
-   "Hulk",
-   "Spiderman"
+   "Heroville",
+   "Capeburg",
+   "Maskton"
   ],
   "topic": "دول ومدن",
   "lang": "en"

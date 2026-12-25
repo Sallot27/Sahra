@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\GameController;
+use App\Http\Controllers\PrivateMediaController;
 use Illuminate\Support\Facades\Route;
 
 // The game: the same page is the big screen and the phone controller.
@@ -12,6 +13,13 @@ Route::view('/privacy', 'privacy', [
     'updated' => 'ديسمبر ٢٠٢٦',
     'contact' => config('sahra.contact'),
 ])->name('privacy');
+
+// Private-edition media (music, show clips, films, meme pictures, host voice): 404 in the commercial edition.
+// Real files in public/ are served by the web server before this route is reached.
+Route::get('/{dir}/{path}', [PrivateMediaController::class, 'show'])
+    ->whereIn('dir', ['audio', 'video', 'img'])
+    ->where('path', '[A-Za-z0-9_\-./]+\.(mp3|mp4|jpg|json|webp|gif|png|jpeg|svg)')
+    ->name('private-media');
 
 // Content panel at /admin (enabled when ADMIN_PASSWORD is set).
 Route::prefix('admin')->name('admin.')->group(function () {

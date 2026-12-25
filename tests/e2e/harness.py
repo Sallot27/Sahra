@@ -13,6 +13,7 @@ from playwright.async_api import async_playwright
 
 ROOT = pathlib.Path(os.environ.get("SAHRA_ROOT") or pathlib.Path(__file__).resolve().parents[2])
 PUB = ROOT / "public"
+PRIV = ROOT / "private" / "media"
 SEED = ROOT / "database/seeders/data"
 CHROME = os.environ.get("CHROME") or None
 LIC = ["سبيستون", "أفلام ومسلسلات", "ديزني", "أغاني الأفلام"]
@@ -80,7 +81,7 @@ MIN = os.environ.get("MIN") == "1"
 
 class Harness:
     def __init__(self, players=("أبو فهد", "نورة", "سلطان"), edition="private", out=os.environ.get("SHOTS", "/tmp/sahra-shots")):
-        self.names = list(players); self.edition = edition; self.out = pathlib.Path(out); self.out.mkdir(parents=True, exist_ok=True)
+        self.names = list(players); self.edition = edition; self.private_hits = []; self.out = pathlib.Path(out); self.out.mkdir(parents=True, exist_ok=True)
         self.rooms, self.drawings, self.avatars = {}, {}, {}
         self.errors = []; self.content = content(edition)
 
@@ -157,6 +158,13 @@ class Harness:
         if path in ("/", "/index.html"):
             return await r.fulfill(status=200, content_type="text/html", body=self.page_html(), headers={"Content-Security-Policy": CSP})
         f = PUB / path.lstrip("/")
+        # like the Laravel route: private/media is served only in the private edition (and every request for it is logged)
+        if not f.is_file() and path.split("/")[1:2] and path.split("/")[1] in ("audio", "video", "img"):
+            pf = PRIV / path.lstrip("/")
+            if pf.is_file() and pf.resolve().is_relative_to(PRIV.resolve()):
+                self.private_hits.append(path)
+                if self.edition == "private":
+                    f = pf
         if f.is_file():
             ct = {".css": "text/css", ".js": "application/javascript", ".mp3": "audio/mpeg", ".svg": "image/svg+xml",
                   ".png": "image/png", ".woff2": "font/woff2", ".gif": "image/gif", ".webp": "image/webp", ".mp4": "video/mp4", ".jpg": "image/jpeg"}.get(f.suffix, "application/octet-stream")

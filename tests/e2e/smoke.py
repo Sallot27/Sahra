@@ -1,5 +1,5 @@
 """Plays every game for a while with simulated phones: each must start, move through several steps and
-throw no errors.   python tests/e2e/smoke.py [game ...]"""
+throw no errors.   python tests/e2e/smoke.py [game ...]   (SMOKE_EDITION=commercial for the public edition)"""
 import asyncio, json, os, random, sys
 sys.path.insert(0, os.path.dirname(__file__))
 from harness import Harness
@@ -20,7 +20,8 @@ async def tap(p):
 
 async def run(game, secs):
     names = ["أحمد", "نورة", "سلطان", "ريم", "فهد"][:PLAYERS.get(game, 4)]
-    async with Harness(players=names, out=f"/tmp/sahra-shots/smoke/{game}") as h:
+    ed = os.environ.get("SMOKE_EDITION", "private")
+    async with Harness(players=names, edition=ed, out=f"/tmp/sahra-shots/smoke/{ed}/{game}") as h:
         await h.pick(game); await h.start()
         seen, t0, stuck, last = [], asyncio.get_event_loop().time(), 0, None
         while asyncio.get_event_loop().time() - t0 < secs:
@@ -36,6 +37,8 @@ async def run(game, secs):
         # every phone must be following the big screen (a phone stuck "waiting" means its messages were dropped)
         stuck_ph = [i for i, p in enumerate(h.phones) if "بانتظار الشاشة الكبيرة" in await p.inner_text("#root")]
         if stuck_ph: errs.append(f"phones not receiving the big screen: {stuck_ph}")
+        # the public edition must not even ask for a private-edition file (music, show clips, films, memes, host voice)
+        if ed == "commercial" and h.private_hits: errs.append(f"asked for private files: {sorted(set(h.private_hits))[:6]}")
         # WebSocket messages (each delivery counts against the plan's daily allowance)
         pages = [h.host] + h.phones
         sent = sum([await p.evaluate("window.__sent||0") for p in pages]); recv = sum([await p.evaluate("window.__recv||0") for p in pages])

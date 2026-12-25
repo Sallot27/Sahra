@@ -6,7 +6,7 @@ return [
     |             (for the owner's own gatherings).
     | commercial: only original content, safe to sell or publish.
     */
-    'edition' => env('SAHRA_EDITION', 'private') === 'commercial' ? 'commercial' : 'private',
+    'edition' => env('SAHRA_EDITION', 'commercial') === 'private' ? 'private' : 'commercial',
 
     // 🤖 test bots in the lobby: only where SAHRA_BOTS=true (the staging environment); never on production
     'bots' => filter_var(env('SAHRA_BOTS', false), FILTER_VALIDATE_BOOLEAN),

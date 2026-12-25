@@ -28,6 +28,15 @@ class DatabaseSeeder extends Seeder
             Question::where('text', $old)->update(['text' => $new]);
         }
 
+        // Questions built on other companies' characters: switched off (the admin panel can still see them).
+        Question::whereIn('text', [
+            'قبل أن يصبح سباكاً، كانت مهنة ماريو في أول ظهور له _____.',
+        ])->update(['active' => false]);
+
+        // Wrong options that named other companies' superheroes.
+        Question::where('text', 'There is a real city in southeastern Turkey called _____.')
+            ->update(['category' => 'Real City', 'decoys' => ['Heroville', 'Capeburg', 'Maskton']]);
+
         foreach ($data('questions.json') as $q) {
             $question = Question::firstOrCreate(
                 ['text' => $q['text']],

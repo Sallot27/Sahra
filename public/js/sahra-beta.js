@@ -737,7 +737,7 @@ B.push(K=>{
 B.push(K=>{
   const {H,esc,fmt,pick,shuffle,setTimer,active,nm,sfx,confetti,norm,nearTruth}=K;
   const C=common(K);
-  const T="🎬 كرتون أو فيلم أو مسلسل أو حكاية",P="📜 مثل",W="💬 عبارة نقولها",X="🏠 أشياء نعرفها";
+  const T=K.commercial?"📖 حكاية":"🎬 كرتون أو فيلم أو مسلسل أو حكاية",P="📜 مثل",W="💬 عبارة نقولها",X="🏠 أشياء نعرفها";
   const ITEMS=[
     {pic:"👸🏼👠🕛🎃",g:"سِن دِري لا",c:T,a:"سندريلا",alt:["سندرلا"]},
     {pic:"🧞‍♂️🪔🧶🐒",g:"عَ لا ئِد دين",c:T,a:"علاء الدين",alt:["علاءالدين","علا الدين"]},
@@ -939,7 +939,7 @@ B.push(K=>{
       return`<${tag} class="hx ${o!==null?"t"+o:""} ${i===sel?"sel":""} ${gem?"gem":""} ${num?"num":""} ${i===party?"party":""}" ${pick?`data-i="${i}" ${o!==null?"disabled":""}`:""}><span>${esc(d.lab[i])}</span>${gem?`<i>💎</i>`:""}</${tag}>`}).join("")}</div>`).join("")}</div>`}
   const goal=(nt,t)=>nt===3?"يوصل الأضلاع الثلاثة":t===0?"يربط يمين ↔ يسار":"يربط فوق ↕ تحت";
   // the win song plays in full, for a gem and for a board win
-  const winMusic=()=>K.playSting("huroof_win",sfx.applause);
+  const winMusic=()=>K.playSting(K.commercial?"sting_win":"huroof_win",sfx.applause);
   // the show host's own voice (private edition): clips cut from episodes of the TV show, listed in index.json
   // {L:{letter:[[file,secs],…]}, correct:[…], wrong:[…], timeup:[…], buzz:[…], gem:[…], gemwin:[…], start:[…], boardwin:[…]}
   const HV={m:null,last:{}};
@@ -950,7 +950,7 @@ B.push(K=>{
     HV.last[key]=x[0];K.playSting("huroof_vo/"+x[0]);return x[1]}
   return{
     id:"huroof",name:"حروف",emoji:"🔠",color:"#22a052",min:2,max:12,
-    desc:"لوحة حروف مثل البرنامج المشهور: فريقين أو ثلاثة، تضغطون الجرس وتجاوبون، وتحت بعض الحروف جواهر 💎",
+    desc:"لوحة حروف: فريقين أو ثلاثة، تضغطون الجرس وتجاوبون، وتحت بعض الحروف جواهر 💎",
     tags:["٢-١٢ لاعب","فرق","بطولة","معلومات"],
     rules:["تنقسمون فريقين (أو ثلاثة)، وكل لوحة تبدأ بالحرف اللي في النص","قبل كل سؤال يطلع مجاله: جغرافيا، دين، أحياء، فيزياء، رياضة…","يطلع السؤال للكل، وأول واحد يضغط الجرس 🔔 هو اللي يجاوب","إذا غلط، الفرصة للفريق الثاني، وإذا ما أحد عرف يجي سؤال ثاني بنفس الحرف","الجواب الصح ياخذ الحرف لفريقك (١٠ نقاط)، وتحت بعض الحروف جوهرة 💎 بـ ١٠٠ نقطة","اللي جاوب صح يختار الحرف الجاي","فريقين: الأخضر يربط يمين↔يسار والبرتقالي فوق↕تحت • ثلاث فرق: أول فريق يوصل أضلاع المثلث الثلاثة","🏆 عددكم كبير؟ «بطولة»: فرق من لاعبين، كل مباراة أفضل من ٣ لوحات، والفائز يتأهل لين النهائي، مع وقت تجهيز واستراحة بين المباريات"],
     winTitle:"بطل الحروف!",likeTitle:"",

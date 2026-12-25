@@ -206,7 +206,7 @@ const GAME_TRACKS=PRIV?["bg/tabarka","bg/track4","bg/ramadan","bg/track10","bg/f
 const GAME_MUSIC={};
 function shuffleTrack(id){if(!GAME_TRACKS.length)return;const last=AUD.lastTrack,c=GAME_TRACKS.filter(t=>t!==last),t=c[Math.floor(Math.random()*c.length)];
   AUD.lastTrack=t;Object.keys(GAME_MUSIC).forEach(k=>delete GAME_MUSIC[k]);GAME_MUSIC[id]=t;if(AUD.pos)delete AUD.pos[t];if(ac)loadAudio(t)}
-const ALL_AUDIO=[...new Set([...Object.values(VO).flatMap(v=>Array.isArray(v)?v:Object.values(v).flat()),"music_lobby","music_thinking","sting_reveal","sting_win","huroof_win",WAIT_BG])];
+const ALL_AUDIO=[...new Set([...(PRIV?Object.values(VO).flatMap(v=>Array.isArray(v)?v:Object.values(v).flat()):[]),"music_lobby","music_thinking","sting_reveal","sting_win",...(PRIV?["huroof_win"]:[]),WAIT_BG])];
 function loadAudio(key){
   if(!AUD.buf[key])AUD.buf[key]=fetch("/audio/"+key+".mp3").then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()})
     .then(b=>new Promise((res,rej)=>ac.decodeAudioData(b,res,rej))).catch(()=>null);
@@ -216,7 +216,7 @@ function preloadAudio(){if(ac)ALL_AUDIO.forEach(loadAudio)}
 function pickVO(list){if(!list||!list.length)return null;let k=pick(list);const id=list.join();if(list.length>1&&k===AUD.last[id])k=list[(list.indexOf(k)+1)%list.length];AUD.last[id]=k;return k}
 // Plays one recording. queue:true waits for the current line to end; otherwise it cuts it off.
 async function playVO(list,{queue=true}={}){
-  if(!ac||!ST.vo)return;
+  if(!ac||!ST.vo||!PRIV)return;
   const key=pickVO(list);if(!key)return;const b=await loadAudio(key);if(!b||!ST.vo)return;
   let at=ac.currentTime+.02;
   if(queue)at=Math.max(at,AUD.busyUntil);else if(AUD.voice){try{AUD.voice.stop()}catch(e){}}
@@ -1145,7 +1145,7 @@ function renderHost(){
   }
   H.lastKey=key;root.className="wrap";
   const G=H.game?GAMES[H.game]:null;
-  const bar=`<div class="hbar"><span class="mini-logo">${G?G.emoji+" "+G.name:"🎉 سهرة"}</span><div class="row"><button class="snd" id="voBtn" aria-pressed="${ST.vo}" title="صوت المقدّم">🎤</button><button class="snd" id="musBtn" aria-pressed="${ST.mus}" title="الموسيقى">🎵</button>${G&&G.pill&&!["lobby","end"].includes(H.ph)?G.pill():""}${inPlay()?`<button class="snd" id="pauseBtn" title="${H.paused?"كمّل":"وقّف مؤقتاً"}">${H.paused?"▶️":"⏸️"}</button>`:""}<span class="pill" style="direction:ltr">${ST.code}</span>${G&&H.ph!=="menu"?`<button class="snd" data-rules="${G.id}" title="طريقة اللعب">؟ القوانين</button>`:""}<button class="snd endbtn" id="endBtn" title="إنهاء السهرة وحذف الغرفة">🏁 إنهاء</button></div></div>`;
+  const bar=`<div class="hbar"><span class="mini-logo">${G?G.emoji+" "+G.name:"🎉 سهرة"}</span><div class="row">${PRIV?`<button class="snd" id="voBtn" aria-pressed="${ST.vo}" title="صوت المقدّم">🎤</button>`:""}<button class="snd" id="musBtn" aria-pressed="${ST.mus}" title="الموسيقى">🎵</button>${G&&G.pill&&!["lobby","end"].includes(H.ph)?G.pill():""}${inPlay()?`<button class="snd" id="pauseBtn" title="${H.paused?"كمّل":"وقّف مؤقتاً"}">${H.paused?"▶️":"⏸️"}</button>`:""}<span class="pill" style="direction:ltr">${ST.code}</span>${G&&H.ph!=="menu"?`<button class="snd" data-rules="${G.id}" title="طريقة اللعب">؟ القوانين</button>`:""}<button class="snd endbtn" id="endBtn" title="إنهاء السهرة وحذف الغرفة">🏁 إنهاء</button></div></div>`;
   let body="";
   if(H.paused&&inPlay()){
     body=`<div class="pausebox card center"><div style="font-size:90px;line-height:1">⏸️</div><h2 style="font-size:54px;color:var(--sun)">اللعبة متوقفة</h2>
@@ -1304,7 +1304,7 @@ const fabSteps=n=>{const a=Math.ceil((n-1)/2),b=n-1-a;return[...Array(a).fill(1)
 const FAB_FILMS={1:[["round1a",6],["round1b",10.1]],2:[["round2",10.1]],3:[["final",10.1]]};
 const FAB_TITLE={1:"الجولة الأولى",2:"الجولة الثانية",3:"الجولة النهائية"};
 let fabPre=null;
-function fabPreload(){if(fabPre)return;fabPre=[];Object.values(FAB_FILMS).flat().forEach(([n])=>{const v=document.createElement("video");v.muted=true;v.preload="auto";v.src="/video/fab/"+n+".mp4";fabPre.push(v)})}
+function fabPreload(){if(fabPre||!PRIV)return;fabPre=[];Object.values(FAB_FILMS).flat().forEach(([n])=>{const v=document.createElement("video");v.muted=true;v.preload="auto";v.src="/video/fab/"+n+".mp4";fabPre.push(v)})}
 const FAB={
   id:"fabraka",name:"فبركة",emoji:"🤥",color:"#ffcc33",min:2,
   desc:"حقائق غريبة لدرجة إنها تبدو كذب. اكتب كذبة تخدع أصحابك واكتشف الحقيقة.",
@@ -1328,7 +1328,7 @@ const FAB={
   next(){const g=H.g;g.step++;H.k++;
     if(!g.steps)g.steps=fabSteps(opt("r"));if(g.step>=g.steps.length)return finishGame();
     // a new stage starts with its film
-    const m=this.m();if(m!==g.lastM){g.lastM=m;const [file,secs]=pick(FAB_FILMS[m]);g.film={file,m};H.ph="fintro";H.quip=FAB_TITLE[m];setTimer(Math.ceil(secs)+1);return}
+    const m=this.m();if(m!==g.lastM){g.lastM=m;const [file,secs]=PRIV?pick(FAB_FILMS[m]):[null,2];g.film={file,m};H.ph="fintro";H.quip=FAB_TITLE[m];setTimer(Math.ceil(secs)+1);return}
     this.go()},
   go(){const g=H.g;H.k++;
     if(this.m()===3){H.quip=pick(QUIP.final);return this.choose(pick(this.topics()))}
@@ -1354,6 +1354,7 @@ const FAB={
   themeName(){const g=H.g;return["lie","choose","reveal"].includes(H.ph)&&QS[g.q]?QS[g.q].t:null},
   ticket(fill){const q=QS[H.g.q];return`<div class="ticket" ${fill!==undefined?'style="animation:none"':""}><span class="cat">${theme(q.t).e} ${esc(q.t)}</span><p class="qtext" dir="${q.l==="en"?"ltr":"rtl"}">${blankify(q.q,fill?q.a:"")}</p></div>`},
   render(){const g=H.g;
+    if(H.ph==="fintro"&&!g.film.file)return`<div class="fab-card"><div class="fab-card-in">${g.film.m>1?`<span class="fab-card-m">×${fmt(g.film.m)}</span>`:""}<h2>${FAB_TITLE[g.film.m]}</h2></div></div>`;
     if(H.ph==="fintro")return`<div class="fab-film"><video id="fabFilm" src="/video/fab/${g.film.file}.mp4" poster="/video/fab/${g.film.file}.jpg" muted autoplay playsinline preload="auto"></video>
       <button class="btn ghost fab-skip" id="fabSkip">تخطّي ⏭</button></div>`;
     if(H.ph==="pick")return`<div class="spread"><div class="row"><div class="av lg" style="--c:${col(g.picker)}">${face(g.picker)}</div><h2 style="font-size:clamp(30px,calc(var(--sw)*0.04),46px)">${esc(nm(g.picker))} يختار الموضوع…</h2></div>${ringHTML()}</div>
@@ -1530,7 +1531,7 @@ const KIT={H,ME:null,priv,esc,clip,pick,fmt,norm,nearTruth,shuffle,$,sfx,playSti
   act:id=>actOf(id),plHTML,troupe,ringHTML,sayHTML,boardHTML,finishGame,QUIP,OPTC,COLORS,FACES,INK,theme,paint,cleanStrokes,api,colorOf,
   sendAct:a=>sendAct(a),drawPad:(b,v,i)=>drawPad(b,v,i),autoSend:f=>{ME.autoSend=f},me:()=>myPeer,code:()=>ST.code,
   teamsFor,teamColors,TPAL,body:bodyOf,
-  commercial:CFG.edition==="commercial",voOn:()=>!!ST.vo&&!!ac,avImg,opt:k=>opt(k),roundsOpt,okDraw:x=>typeof x==="string"&&/^[0-9A-Za-z]{10,40}$/.test(x),
+  commercial:CFG.edition==="commercial",voOn:()=>PRIV&&!!ST.vo&&!!ac,avImg,opt:k=>opt(k),roundsOpt,okDraw:x=>typeof x==="string"&&/^[0-9A-Za-z]{10,40}$/.test(x),
   // drops items that use other companies' titles/characters in the commercial edition
   own:list=>CFG.edition==="commercial"?list.filter(x=>!x.lic):list};
 (window.SAHRA_BETA||[]).forEach(make=>{try{const g=make(KIT);if(g&&g.id&&!GAMES[g.id])GAMES[g.id]={more:true,...g}}catch(e){console.error("sahra beta",e)}});
@@ -1675,7 +1676,7 @@ function renderPlayer(){
   if(v.ph==="lobby"){const G=GAMES[v.game];root.innerHTML=head+`<p class="big">${G?G.emoji+" "+G.name:""}</p><p class="note center">${G?esc(G.desc):""}</p>${v.tn?phoneTeamsHTML(v):""}
     ${G&&G.rules?buddyHTML(["خلني أشرح لك 👇",...G.rules],"sm","phone-howto"):""}
     <p class="waitline">⏳ اللعبة بتبدأ أول ما يضغط المضيف «يلا نبدأ»</p>${v.tn?"":myMon()}`;wireTeams(v);return}
-  if(v.ph==="fintro"){root.innerHTML=head+`<div class="emoji">🎬</div><p class="big">${esc(v.title||"")}</p><p class="waitline">👀 ناظر الشاشة الكبيرة… اللعبة تبدأ بعد الفيلم</p>${myMon()}`;return}
+  if(v.ph==="fintro"){root.innerHTML=head+`<div class="emoji">🎬</div><p class="big">${esc(v.title||"")}</p><p class="waitline">👀 ناظر الشاشة الكبيرة…${PRIV?" اللعبة تبدأ بعد الفيلم":""}</p>${myMon()}`;return}
   if(v.ph==="pick"){
     if(v.picker===myPeer){root.innerHTML=head+`<h2 style="font-size:30px">اختر الموضوع 👇</h2>${tline}<div class="tgrid">${(v.cats||[]).map((cc,i)=>{const t=theme(cc);return`<button class="pbtn tbtn" data-i="${i}" style="--a:${t.a};--b:${t.b}"><span>${t.e}</span>${esc(cc)}</button>`}).join("")}</div>`;
       root.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{sendAct({k:v.k,pick:+b.dataset.i});root.querySelectorAll("[data-i]").forEach(x=>x.disabled=true)})}
