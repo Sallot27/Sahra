@@ -81,6 +81,44 @@ def health(base):
         return {"status": "down", "problems": [str(e)[:120]]}
 
 
+LICENSED_TOPICS = {"سبيستون", "أفلام ومسلسلات", "ديزني", "أغاني الأفلام"}
+PRIVATE_FILES = ["/audio/welcome_1.mp3", "/audio/huroof_win.mp3", "/audio/huroof_vo/index.json", "/audio/bg/main.mp3",
+                 "/video/fab/final.mp4", "/img/memes/extra/anya_cry.webp"]
+
+
+def _get(url):
+    req = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "sahra-monitor"})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return r.status, r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, b""
+
+
+def public_edition(base):
+    """The public site must be the commercial edition: no licensed topics, and no private file reachable.
+    Returns True, or a short list of what leaked."""
+    leaks = []
+    try:
+        st, body = _get(base + "/api/status")
+        ed = json.loads(body).get("edition") if st == 200 else f"HTTP {st}"
+        if ed != "commercial":
+            leaks.append(f"edition={ed}")
+        st, body = _get(base + "/api/content")
+        if st == 200:
+            topics = {q.get("t") for q in json.loads(body).get("questions", [])}
+            bad = sorted(topics & LICENSED_TOPICS)
+            if bad:
+                leaks.append("topics: " + "، ".join(bad))
+        for path in PRIVATE_FILES:
+            st, _ = _get(base + path)
+            if st != 404:
+                leaks.append(f"{path} → {st}")
+    except Exception as e:
+        leaks.append(f"check failed: {e}"[:120])
+    return True if not leaks else leaks
+
+
 def gh(method, path, body=None):
     req = urllib.request.Request("https://api.github.com/repos/" + os.environ["GITHUB_REPOSITORY"] + path, method=method,
                                  data=json.dumps(body).encode() if body else None,
@@ -96,6 +134,9 @@ def run(base):
         time.sleep(20)  # one more try: a single hiccup is not an outage
         h = health(base)
         ok, steps, ms = asyncio.run(synthetic(base))
+    if "production" in base:
+        steps["public_edition"] = public_edition(base)
+        ok = ok and steps["public_edition"] is True
     level = "down" if (not ok or h.get("status") == "down") else ("warning" if h.get("status") == "degraded" else "ok")
     return level, h, steps, ms
 
